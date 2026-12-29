@@ -1280,6 +1280,54 @@
           "offDescription": "از قاعده‌های معمول پیروی می‌کند.",
           "blockDescription": "اتصال‌هایی را که اندروید نمی‌تواند به برنامه‌ای نسبت دهد رد می‌کند.",
           "bypassDescription": "اتصال‌هایی را که اندروید نمی‌تواند به برنامه‌ای نسبت دهد مستقیم می‌فرستد، نه از پروکسی."
+        },
+        "quickRules": {
+          "title": "قانون‌های سریع",
+          "subtitle": "لیست‌های سادهٔ مستقیم / پروکسی با پشتیبانی از دامنه، وایلدکارت، رجکس و IP",
+          "directTab": "مستقیم",
+          "proxyTab": "پروکسی",
+          "directTitle": "مستقیم سریع",
+          "proxyTitle": "پروکسی سریع",
+          "inputHint": "هر مورد در یک خط یا با ویرگول\nexample.com\n*.google.com\nfull:exact.example.com\nkeyword:ads\nregex:^cdn[0-9]+\\.example\\.com\\$\n10.0.0.0/8",
+          "syntaxTitle": "قالب‌های پشتیبانی‌شده",
+          "syntaxGuide": "example.com / *.example.com / .example.com  → پسوند دامنه\nhttps://sub.example.com/path             → استخراج پسوند دامنه\nfull:exact.example.com / =exact.com      → تطابق دقیق دامنه\nkeyword:foo / *foo*                      → کلیدواژه دامنه\napi.*.example.com                        → وایلدکارت رجکس\nregex:^cdn[0-9]+\\.example\\.com\\$ / /.../  → عبارت منظم\n1.2.3.4 / 10.0.0.0/8 / 2001:db8::/32     → IP / CIDR\n# comment یا // comment                  → نادیده گرفته می‌شود",
+          "save": "ذخیره و اعمال",
+          "saved": "قانون‌های سریع ذخیره شد",
+          "addedDirect": "${entry} به مستقیم اضافه شد",
+          "addedProxy": "${entry} به پروکسی اضافه شد",
+          "invalidEntry": "قالب نامعتبر: ${entry}",
+          "fixErrors": "پیش از ذخیره خطاها را برطرف کنید",
+          "emptyCount": "موردی نیست",
+          "countSuffix": "پسوند: ${n}",
+          "countExact": "دقیق: ${n}",
+          "countKeyword": "کلیدواژه: ${n}",
+          "countRegex": "رجکس: ${n}",
+          "countIp": "IP/CIDR: ${n}",
+          "lineError": "خط ${line}: ${reason}"
+        },
+        "ruleMarket": {
+          "title": "بازار قانون‌ها",
+          "subtitle": "مرور فهرست‌های قانون MetaCubeX و SagerNet",
+          "sourceLabel": "منبع",
+          "searchHint": "جست‌وجوی قانون (مثلاً openai، youtube، cn، ads)...",
+          "refresh": "به‌روزرسانی فهرست کامل",
+          "loadingCatalog": "در حال بارگذاری فهرست آنلاین...",
+          "onlineLoaded": "${n} فهرست آنلاین بارگذاری شد",
+          "onlineFailed": "نمایش فهرست منتخب داخلی (فهرست آنلاین در دسترس نیست)",
+          "addedBadge": "اضافه‌شده",
+          "alreadyExists": "${name} از قبل در قانون‌ها هست",
+          "addedToast": "${name} اضافه شد",
+          "addProxy": "پروکسی",
+          "addDirect": "مستقیم",
+          "addBlock": "مسدود",
+          "curatedSection": "منتخب",
+          "onlineSection": "فهرست کامل",
+          "catAi": "سرویس‌های هوش مصنوعی",
+          "catStreaming": "استریمینگ",
+          "catGlobalDev": "توسعه و جهانی",
+          "catDirectCnSystem": "مستقیم چین و سیستم",
+          "catAdsPrivacy": "تبلیغات و حریم خصوصی",
+          "noResults": "فهرست منطبقی پیدا نشد"
         }
       },
       "dns": {
@@ -1896,7 +1944,9 @@
         "dnsHijack": "DNS خود اپ جواب می‌دهد",
         "error": "آزمایش نشد: ${message}",
         "note": "فرض می‌کند نام سایت در درخواست دیده می‌شود. اتصال واقعی ممکن است فرق کند، مثلاً اتصالی که اپ نمی‌تواند بخواند."
-      }
+      },
+      "addDirect": "+ مستقیم",
+      "addProxy": "+ پروکسی"
     },
     "killSwitch": {
       "title": "کیل سوییچ",

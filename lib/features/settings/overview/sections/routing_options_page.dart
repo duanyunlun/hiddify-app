@@ -84,6 +84,34 @@ class RoutingOptionsPage extends HookConsumerWidget {
         header: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => context.goNamed('quickRules'),
+                      icon: const Icon(Icons.rule_rounded, size: 18),
+                      label: Text(
+                        t.pages.settings.routing.quickRules.title,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const Gap(8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => context.goNamed('ruleMarket'),
+                      icon: const Icon(Icons.storefront_rounded, size: 18),
+                      label: Text(
+                        t.pages.settings.routing.ruleMarket.title,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             // native, so it applies before every rule
             if (PlatformUtils.isAndroid) const _AppBasedRoutingSection(),
             const _PinnedOptions(),

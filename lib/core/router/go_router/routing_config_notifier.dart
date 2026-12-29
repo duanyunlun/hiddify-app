@@ -25,6 +25,8 @@ import 'package:hiddify/features/proxy/overview/proxies_overview_page.dart';
 import 'package:hiddify/features/route_rules/notifier/rule_notifier.dart';
 import 'package:hiddify/features/route_rules/overview/generic_list_page.dart';
 import 'package:hiddify/features/route_rules/overview/package_names_page.dart';
+import 'package:hiddify/features/route_rules/overview/quick_rules_page.dart';
+import 'package:hiddify/features/route_rules/overview/rule_market_page.dart';
 import 'package:hiddify/features/route_rules/overview/rule_page.dart';
 import 'package:hiddify/features/settings/overview/sections/advanced_page.dart';
 import 'package:hiddify/features/settings/overview/sections/chain_options_page.dart';
@@ -249,6 +251,18 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                         RoutingOptionsPage(routeRule: state.uri.queryParameters['routeRule']),
                       ),
                       routes: <GoRoute>[
+                        GoRoute(
+                          name: 'quickRules',
+                          path: 'quick-rules',
+                          pageBuilder: (_, state) =>
+                              customTransition(TransitionType.slide, state.pageKey, const QuickRulesPage()),
+                        ),
+                        GoRoute(
+                          name: 'ruleMarket',
+                          path: 'rule-market',
+                          pageBuilder: (_, state) =>
+                              customTransition(TransitionType.slide, state.pageKey, const RuleMarketPage()),
+                        ),
                         GoRoute(
                           name: 'rule',
                           path: 'rule/:orderId',

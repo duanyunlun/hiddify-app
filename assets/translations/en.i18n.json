@@ -1280,6 +1280,54 @@
           "proxyDescription": "Traffic no rule matches goes through the proxy",
           "directDescription": "Only traffic your rules send to the proxy uses it",
           "blockDescription": "Traffic no rule matches is blocked"
+        },
+        "quickRules": {
+          "title": "Quick rules",
+          "subtitle": "Simple Direct / Proxy lists with domain, wildcard, regex & IP support",
+          "directTab": "Direct",
+          "proxyTab": "Proxy",
+          "directTitle": "Quick Direct",
+          "proxyTitle": "Quick Proxy",
+          "inputHint": "One entry per line or comma-separated\nexample.com\n*.google.com\nfull:exact.example.com\nkeyword:ads\nregex:^cdn[0-9]+\\.example\\.com\\$\n10.0.0.0/8",
+          "syntaxTitle": "Supported syntax",
+          "syntaxGuide": "example.com / *.example.com / .example.com  → domain suffix\nhttps://sub.example.com/path             → extracted domain suffix\nfull:exact.example.com / =exact.com      → exact domain match\nkeyword:foo / *foo*                      → domain keyword\napi.*.example.com                        → wildcard regex\nregex:^cdn[0-9]+\\.example\\.com\\$ / /.../  → regular expression\n1.2.3.4 / 10.0.0.0/8 / 2001:db8::/32     → IP / CIDR\n# comment or // comment                  → ignored",
+          "save": "Save & apply",
+          "saved": "Quick rules saved",
+          "addedDirect": "Added ${entry} to Direct",
+          "addedProxy": "Added ${entry} to Proxy",
+          "invalidEntry": "Cannot parse entry: ${entry}",
+          "fixErrors": "Fix invalid lines before saving",
+          "emptyCount": "No entries",
+          "countSuffix": "Suffix: ${n}",
+          "countExact": "Exact: ${n}",
+          "countKeyword": "Keyword: ${n}",
+          "countRegex": "Regex: ${n}",
+          "countIp": "IP/CIDR: ${n}",
+          "lineError": "Line ${line}: ${reason}"
+        },
+        "ruleMarket": {
+          "title": "Rule market",
+          "subtitle": "Browse MetaCubeX & SagerNet rule-sets",
+          "sourceLabel": "Source",
+          "searchHint": "Search rules (e.g. openai, youtube, cn, ads)...",
+          "refresh": "Refresh full catalog",
+          "loadingCatalog": "Loading online catalog...",
+          "onlineLoaded": "Loaded ${n} online rule-sets",
+          "onlineFailed": "Showing built-in curated catalog (online list unavailable)",
+          "addedBadge": "Added",
+          "alreadyExists": "${name} is already in your rules",
+          "addedToast": "Added ${name}",
+          "addProxy": "Proxy",
+          "addDirect": "Direct",
+          "addBlock": "Block",
+          "curatedSection": "Curated",
+          "onlineSection": "Full catalog",
+          "catAi": "AI services",
+          "catStreaming": "Streaming",
+          "catGlobalDev": "Global & dev",
+          "catDirectCnSystem": "CN & system direct",
+          "catAdsPrivacy": "Ads & privacy",
+          "noResults": "No matching rule-sets"
         }
       },
       "dns": {
@@ -1896,7 +1944,9 @@
         "dnsHijack": "Answered by the app's own DNS",
         "error": "Could not test: ${message}",
         "note": "Assumes the site's name is seen in the request. A real connection may differ, for example one the app cannot read."
-      }
+      },
+      "addDirect": "+ Direct",
+      "addProxy": "+ Proxy"
     },
     "killSwitch": {
       "title": "Kill switch",

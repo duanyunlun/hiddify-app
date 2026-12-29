@@ -1279,6 +1279,54 @@
           "proxyDescription": "不匹配任何规则的流量经过代理",
           "directDescription": "只有规则发往代理的流量才使用代理",
           "blockDescription": "不匹配任何规则的流量会被拦截"
+        },
+        "quickRules": {
+          "title": "快捷规则",
+          "subtitle": "简易直连 / 走代理列表，支持域名、通配符、正则与 IP",
+          "directTab": "直连",
+          "proxyTab": "走代理",
+          "directTitle": "快速直连",
+          "proxyTitle": "快速代理",
+          "inputHint": "每行一条，或用逗号分隔\nexample.com\n*.google.com\nfull:exact.example.com\nkeyword:ads\nregex:^cdn[0-9]+\\.example\\.com\\$\n10.0.0.0/8",
+          "syntaxTitle": "支持的语法",
+          "syntaxGuide": "example.com / *.example.com / .example.com  → 域名后缀匹配\nhttps://sub.example.com/path             → 自动提取域名后缀\nfull:exact.example.com / =exact.com      → 精确域名匹配\nkeyword:foo / *foo*                      → 域名关键词\napi.*.example.com                        → 中间通配符（自动转正则）\nregex:^cdn[0-9]+\\.example\\.com\\$ / /.../  → 正则表达式\n1.2.3.4 / 10.0.0.0/8 / 2001:db8::/32     → IP / CIDR 网段\n# 注释 或 // 注释                        → 忽略",
+          "save": "保存并生效",
+          "saved": "快捷规则已保存",
+          "addedDirect": "已将 ${entry} 加入直连",
+          "addedProxy": "已将 ${entry} 加入代理",
+          "invalidEntry": "无法识别该规则项：${entry}",
+          "fixErrors": "请先修正错误行再保存",
+          "emptyCount": "暂无条目",
+          "countSuffix": "域名后缀: ${n}",
+          "countExact": "精确域名: ${n}",
+          "countKeyword": "关键词: ${n}",
+          "countRegex": "正则: ${n}",
+          "countIp": "IP/网段: ${n}",
+          "lineError": "第 ${line} 行：${reason}"
+        },
+        "ruleMarket": {
+          "title": "规则市场",
+          "subtitle": "浏览 MetaCubeX 与 SagerNet 权威规则集",
+          "sourceLabel": "规则源",
+          "searchHint": "搜索规则（如 openai、youtube、cn、ads）...",
+          "refresh": "刷新在线完整列表",
+          "loadingCatalog": "正在加载在线完整规则列表...",
+          "onlineLoaded": "已加载 ${n} 个在线规则集",
+          "onlineFailed": "当前显示内置精选列表（在线列表暂不可用）",
+          "addedBadge": "已添加",
+          "alreadyExists": "${name} 已在规则列表中",
+          "addedToast": "已添加 ${name}",
+          "addProxy": "走代理",
+          "addDirect": "直连",
+          "addBlock": "拦截",
+          "curatedSection": "精选推荐",
+          "onlineSection": "全部在线规则",
+          "catAi": "AI 服务",
+          "catStreaming": "国际流媒体",
+          "catGlobalDev": "常用开发与海外",
+          "catDirectCnSystem": "中国大陆与系统直连",
+          "catAdsPrivacy": "广告与隐私拦截",
+          "noResults": "没有匹配的规则集"
         }
       },
       "dns": {
@@ -1895,7 +1943,9 @@
         "dnsHijack": "由应用自身的 DNS 应答",
         "error": "无法测试：${message}",
         "note": "假设请求中可以看到网站名称。实际连接可能不同，例如应用无法读取的连接。"
-      }
+      },
+      "addDirect": "+ 直连",
+      "addProxy": "+ 代理"
     },
     "killSwitch": {
       "title": "断网保护（Kill switch）",

@@ -122,7 +122,12 @@ class RuleTile extends HookConsumerWidget {
                 ],
               ),
               subtitle: Text(
-                builtin?.present(t, region) ?? rule.name,
+                builtin?.present(t, region) ??
+                    (rule.name == 'quick:direct'
+                        ? t.pages.settings.routing.quickRules.directTitle
+                        : rule.name == 'quick:proxy'
+                        ? t.pages.settings.routing.quickRules.proxyTitle
+                        : rule.name),
                 style: theme.textTheme.bodyLarge,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -59,6 +59,11 @@ class HomePage extends HookConsumerWidget {
               icon: const Icon(Icons.swap_vert_rounded),
               onPressed: () => context.goNamed('connections'),
             ),
+          IconButton(
+            tooltip: t.pages.settings.routing.quickRules.title,
+            icon: const Icon(Icons.rule_rounded),
+            onPressed: () => context.goNamed('quickRules'),
+          ),
           Semantics(
             key: const ValueKey("profile_add_button"),
             label: t.pages.profiles.add,

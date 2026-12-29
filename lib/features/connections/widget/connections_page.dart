@@ -5,7 +5,10 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/features/connections/notifier/connections_notifier.dart';
 import 'package:hiddify/features/connections/widget/route_test_card.dart';
+import 'package:hiddify/features/route_rules/model/quick_rule_parser.dart';
+import 'package:hiddify/features/route_rules/notifier/rules_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
+import 'package:hiddify/hiddifycore/generated/v2/config/route_rule.pb.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/utils/number_formatters.dart';
 import 'package:hiddify/utils/platform_utils.dart';
@@ -222,6 +225,23 @@ class _ConnectionTile extends ConsumerWidget {
     final chain = connection.chain.map(displayTag).where((tag) => tag.isNotEmpty).join(' → ');
     final rule = connection.rule.isEmpty ? c.finalRule : connection.rule;
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final quickTarget = extractQuickEntryFromConnection(
+      host: connection.host,
+      destination: connection.destination,
+    );
+
+    Future<void> quickAdd(Outbound outbound) async {
+      final qr = t.pages.settings.routing.quickRules;
+      final added = await ref.read(rulesNotifierProvider.notifier).appendQuickEntry(outbound, quickTarget);
+      final notifications = ref.read(inAppNotificationControllerProvider);
+      if (added) {
+        notifications.showSuccessToast(
+          outbound == Outbound.direct ? qr.addedDirect(entry: quickTarget) : qr.addedProxy(entry: quickTarget),
+        );
+      } else {
+        notifications.showErrorToast(qr.invalidEntry(entry: quickTarget));
+      }
+    }
 
     return ListTile(
       leading: Icon(connection.network == 'udp' ? Icons.podcasts_rounded : Icons.swap_horiz_rounded),
@@ -238,6 +258,29 @@ class _ConnectionTile extends ConsumerWidget {
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
             ),
           Text(rule, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+          if (quickTarget.isNotEmpty) ...[
+            const Gap(4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                ActionChip(
+                  label: Text(c.addDirect, style: theme.textTheme.labelSmall),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  onPressed: () => quickAdd(Outbound.direct),
+                ),
+                ActionChip(
+                  label: Text(c.addProxy, style: theme.textTheme.labelSmall),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  onPressed: () => quickAdd(Outbound.proxy),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
       isThreeLine: true,

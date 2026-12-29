@@ -10,6 +10,7 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/region.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
+import 'package:hiddify/features/route_rules/model/quick_rule_parser.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/config/route_rule.pb.dart';
 import 'package:hiddify/utils/utils.dart';
@@ -251,6 +252,111 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
     final current = state;
     state = _updateListOrder(current.where((element) => element.listOrder != listOrder).toList());
     await _updateFile();
+  }
+
+  /// Finds the lazy quick rule (`quick:direct` or `quick:proxy`) if present.
+  Rule? findQuickRule(Outbound outbound) {
+    final name = quickRuleNameFor(outbound);
+    if (name == null) return null;
+    return state.where((rule) => rule.name == name).firstOrNull;
+  }
+
+  /// Creates, updates, or removes (when empty) the quick rule for [outbound].
+  Future<void> saveQuickRule(Outbound outbound, QuickRuleParseResult parsed) async {
+    final name = quickRuleNameFor(outbound);
+    if (name == null) return;
+    final current = state.toList();
+    final index = current.indexWhere((rule) => rule.name == name);
+    if (parsed.isEmpty) {
+      if (index == -1) return;
+      current.removeAt(index);
+      state = _updateListOrder(current);
+      await _updateFile();
+      return;
+    }
+    if (index >= 0) {
+      current[index] = parsed.toRule(outbound: outbound, listOrder: index, enabled: true);
+    } else {
+      current.insert(0, parsed.toRule(outbound: outbound, listOrder: 0, enabled: true));
+    }
+    state = _updateListOrder(current);
+    await _updateFile();
+  }
+
+  /// Parses [rawEntry], merges it into the target quick rule (deduplicating), and removes exact
+  /// matching entries from the opposite quick rule so Direct and Proxy never conflict.
+  Future<bool> appendQuickEntry(Outbound outbound, String rawEntry) async {
+    final name = quickRuleNameFor(outbound);
+    if (name == null) return false;
+    final parsed = parseQuickRules(rawEntry);
+    if (parsed.hasErrors || parsed.isEmpty) return false;
+
+    final oppositeOutbound = outbound == Outbound.direct ? Outbound.proxy : Outbound.direct;
+    final opposite = findQuickRule(oppositeOutbound);
+    if (opposite != null) {
+      final removeDomains = parsed.domains.toSet();
+      final removeSuffixes = parsed.domainSuffixes.toSet();
+      final removeKeywords = parsed.domainKeywords.toSet();
+      final removeRegexes = parsed.domainRegexes.toSet();
+      final removeCidrs = parsed.ipCidrs.toSet();
+      final cleaned = QuickRuleParseResult(
+        domains: opposite.domains.where((e) => !removeDomains.contains(e)).toList(),
+        domainSuffixes: opposite.domainSuffixes.where((e) => !removeSuffixes.contains(e)).toList(),
+        domainKeywords: opposite.domainKeywords.where((e) => !removeKeywords.contains(e)).toList(),
+        domainRegexes: opposite.domainRegexes.where((e) => !removeRegexes.contains(e)).toList(),
+        ipCidrs: opposite.ipCidrs.where((e) => !removeCidrs.contains(e)).toList(),
+      );
+      if (cleaned.totalCount !=
+          opposite.domains.length +
+              opposite.domainSuffixes.length +
+              opposite.domainKeywords.length +
+              opposite.domainRegexes.length +
+              opposite.ipCidrs.length) {
+        await saveQuickRule(oppositeOutbound, cleaned);
+      }
+    }
+
+    final existing = findQuickRule(outbound);
+    List<String> merge(List<String> a, List<String> b) {
+      final seen = <String>{};
+      return [
+        for (final item in a)
+          if (seen.add(item)) item,
+        for (final item in b)
+          if (seen.add(item)) item,
+      ];
+    }
+
+    final merged = QuickRuleParseResult(
+      domains: merge(existing?.domains ?? const [], parsed.domains),
+      domainSuffixes: merge(existing?.domainSuffixes ?? const [], parsed.domainSuffixes),
+      domainKeywords: merge(existing?.domainKeywords ?? const [], parsed.domainKeywords),
+      domainRegexes: merge(existing?.domainRegexes ?? const [], parsed.domainRegexes),
+      ipCidrs: merge(existing?.ipCidrs ?? const [], parsed.ipCidrs),
+    );
+    await saveQuickRule(outbound, merged);
+    return true;
+  }
+
+  /// Adds a rule-set from the Rule Market, deduplicating if an existing rule with the same
+  /// outbound already contains all [ruleSets]. Returns true if a new rule was added.
+  Future<bool> addMarketRule({
+    required String name,
+    required Outbound outbound,
+    required List<String> ruleSets,
+  }) async {
+    final target = ruleSets.toSet();
+    final existing = state
+        .where((r) => r.outbound == outbound && target.every(r.ruleSets.contains))
+        .firstOrNull;
+    if (existing != null) {
+      if (!existing.enabled) {
+        await updateEnabled(true, existing.listOrder);
+      }
+      return false;
+    }
+    await addRule(Rule(name: name, outbound: outbound, ruleSets: ruleSets));
+    return true;
   }
 
   /// [newIndex] is the position after [oldIndex] is removed, as onReorderItem gives it.
