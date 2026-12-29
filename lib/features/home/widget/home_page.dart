@@ -59,11 +59,6 @@ class HomePage extends HookConsumerWidget {
               icon: const Icon(Icons.swap_vert_rounded),
               onPressed: () => context.goNamed('connections'),
             ),
-          IconButton(
-            tooltip: t.pages.leakTest.title,
-            icon: const Icon(Icons.water_drop_outlined),
-            onPressed: () => context.goNamed('leakTest'),
-          ),
           Semantics(
             key: const ValueKey("profile_add_button"),
             label: t.pages.profiles.add,

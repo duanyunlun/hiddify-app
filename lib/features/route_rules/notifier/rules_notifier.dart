@@ -17,7 +17,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'rules_notifier.g.dart';
 
-const _geoUrl = 'https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set';
+const _geoUrl = 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo';
 const _geositeUrl = 'https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set';
 
 /// Rules the app ships with, in the order a new list starts with. They are always in the list: the user can
@@ -152,17 +152,12 @@ enum BuiltinRule {
     blockAds => Rule(
       outbound: Outbound.block,
       ruleSets: [
-        '$_geoUrl/block/geosite-category-ads-all.srs',
-        '$_geoUrl/block/geosite-malware.srs',
-        '$_geoUrl/block/geosite-phishing.srs',
-        '$_geoUrl/block/geosite-cryptominers.srs',
-        '$_geoUrl/block/geoip-malware.srs',
-        '$_geoUrl/block/geoip-phishing.srs',
+        '$_geoUrl/geosite/category-ads-all.srs',
       ],
     ),
     bypassRegion => Rule(
       outbound: Outbound.direct,
-      ruleSets: ['$_geoUrl/country/geosite-{region}.srs', '$_geoUrl/country/geoip-{region}.srs'],
+      ruleSets: ['$_geoUrl/geosite/{region}.srs', '$_geoUrl/geoip/{region}.srs'],
     ),
   }..name = key;
 }

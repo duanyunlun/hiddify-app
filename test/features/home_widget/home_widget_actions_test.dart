@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // #2805: the widget's buttons and the quick settings rows turn settings on and off.
 void main() {
   Future<ProviderContainer> containerWith(Map<String, Object> stored) async {
-    SharedPreferences.setMockInitialValues(stored);
+    SharedPreferences.setMockInitialValues({'service-mode': ServiceMode.tun.key, ...stored});
     final container = ProviderContainer(
       overrides: [
         translationsProvider.overrideWith((ref) => AppLocale.en.build()),

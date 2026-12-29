@@ -27,10 +27,14 @@ enum ServiceMode {
   /// system proxy.
   static bool get _macAppStore => PlatformUtils.isMacOS && Release.read() == Release.appStore;
 
-  /// VPN everywhere there is one: on desktop it asks for administrator permission once when
-  /// connecting, and the user can switch to the system proxy from that prompt instead. A proxy where
-  /// there is none: in a browser (the core runs on its server) and in the iOS Simulator.
-  static ServiceMode get defaultMode => PlatformUtils.hasVpn ? tun : proxy;
+  /// Desktop defaults to system proxy (no admin prompt on first launch); mobile defaults to TUN (VPN).
+  static ServiceMode get defaultMode {
+    if (PlatformUtils.isDesktop) {
+      if (choices.contains(systemProxy)) return systemProxy;
+      return proxy;
+    }
+    return PlatformUtils.hasVpn ? tun : proxy;
+  }
 
   /// Linux sets the system proxy through GNOME's gsettings or KDE's kwriteconfig (hiddify-sing-box
   /// common/settings/proxy_linux.go). A desktop with neither, such as unkernel's Debian or a bare

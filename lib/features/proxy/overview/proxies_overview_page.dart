@@ -62,21 +62,7 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // the speed of the proxies listed: what it tests and the data it takes show first, and
-          // it starts from there
-          if (proxies.value case final group?)
-            FloatingActionButton.small(
-              heroTag: 'upload-test',
-              onPressed: () async {
-                final count = group.items.where((e) => !e.isGroup && !e.resting).length;
-                if (await ref.read(dialogNotifierProvider.notifier).showSpeedTest(count: count)) {
-                  await ref.read(proxiesOverviewNotifierProvider.notifier).speedTestAll();
-                }
-              },
-              tooltip: t.pages.proxies.speedTest.title,
-              child: const Icon(Icons.speed_rounded),
-            ),
-          if (proxies.value case final group?) ...[const Gap(12), _TestAllButton(group)],
+          if (proxies.value case final group?) _TestAllButton(group),
         ],
       ),
       body: proxies.when(

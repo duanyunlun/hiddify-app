@@ -373,7 +373,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final container = await open();
     final json = RouteRule(rules: container.read(rulesNotifierProvider)).toProto3Json()! as Map<String, dynamic>;
-    const geo = 'https://raw.githubusercontent.com/hiddify/hiddify-geo/rule-set';
+    const geo = 'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo';
     expect(json, {
       'rules': [
         {
@@ -422,12 +422,7 @@ void main() {
           'name': 'builtin:blockAds',
           'outbound': 'block',
           'rule_set': [
-            '$geo/block/geosite-category-ads-all.srs',
-            '$geo/block/geosite-malware.srs',
-            '$geo/block/geosite-phishing.srs',
-            '$geo/block/geosite-cryptominers.srs',
-            '$geo/block/geoip-malware.srs',
-            '$geo/block/geoip-phishing.srs',
+            '$geo/geosite/category-ads-all.srs',
           ],
         },
         {
@@ -435,7 +430,7 @@ void main() {
           'enabled': true,
           'name': 'builtin:bypassRegion',
           'outbound': 'direct',
-          'rule_set': ['$geo/country/geosite-{region}.srs', '$geo/country/geoip-{region}.srs'],
+          'rule_set': ['$geo/geosite/{region}.srs', '$geo/geoip/{region}.srs'],
         },
       ],
     });

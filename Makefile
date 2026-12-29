@@ -50,9 +50,9 @@ CORE_NAME=hiddify-lib
 LIB_NAME=hiddify-core
 
 ifeq ($(CHANNEL),prod)
-	CORE_URL=https://github.com/hiddify/hiddify-core/releases/download/v$(core.version)
+	CORE_URL=https://github.com/duanyunlun/hiddify-core/releases/download/core-stable
 else
-	CORE_URL=https://github.com/hiddify/hiddify-core/releases/download/draft
+	CORE_URL=https://github.com/duanyunlun/hiddify-core/releases/download/core-stable
 endif
 
 ifeq ($(CHANNEL),prod)

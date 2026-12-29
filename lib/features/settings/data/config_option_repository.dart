@@ -44,7 +44,7 @@ abstract class ConfigOptions {
 
   static final region = PreferencesNotifier.create<Region, String>(
     "region",
-    Region.other,
+    Region.cn,
     mapFrom: Region.values.byName,
     mapTo: (value) => value.name,
   );
@@ -116,7 +116,7 @@ abstract class ConfigOptions {
 
   static final remoteDnsAddress = PreferencesNotifier.create<String, String>(
     "remote-dns-address",
-    "tcp://8.8.8.8",
+    "https://1.1.1.1/dns-query",
     possibleValues: List.of([
       "local",
       // "udp://223.5.5.5",
@@ -145,9 +145,10 @@ abstract class ConfigOptions {
 
   static final directDnsAddress = PreferencesNotifier.create<String, String>(
     "direct-dns-address",
-    "udp://1.1.1.1",
+    "223.5.5.5",
     possibleValues: List.of([
       "local",
+      "223.5.5.5",
       "https://223.5.5.5/dns-query",
       "udp://223.5.5.5",
       "udp://1.1.1.1",
@@ -158,10 +159,7 @@ abstract class ConfigOptions {
       "4.4.2.2",
       "8.8.8.8",
     ]),
-    // China: AliDNS over HTTPS, which the ISPs there cannot rewrite as they do plain DNS (#2791).
-    // Watched: a region chosen in the routing settings changes the default at once, not at the
-    // next start of the app.
-    defaultValueFunction: (ref) => ref.watch(region) == Region.cn ? "https://223.5.5.5/dns-query" : "1.1.1.1",
+    defaultValueFunction: (ref) => ref.watch(region) == Region.cn ? "223.5.5.5" : "1.1.1.1",
     validator: (value) => value.isNotBlank,
   );
 

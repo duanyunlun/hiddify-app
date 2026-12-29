@@ -78,7 +78,7 @@ void main() {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(prefs);
+    SharedPreferences.setMockInitialValues({'region': Region.other.name, ...prefs});
     final container = ProviderContainer(
       overrides: [
         translationsProvider.overrideWith((ref) => t),

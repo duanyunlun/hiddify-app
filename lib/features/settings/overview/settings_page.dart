@@ -159,14 +159,6 @@ class SettingsPage extends HookConsumerWidget {
             subtitle: Text(t.pages.settings.subscription.subtitle),
             namedLocation: context.namedLocation('subscriptionOptions'),
           ),
-          const ChainSection(),
-          const KillSwitchSection(),
-          SettingsSection(
-            title: t.pages.settings.autoSelect.title,
-            icon: Icons.auto_awesome_rounded,
-            subtitle: Text(ref.watch(ConfigOptions.defaultProxy).present(t)),
-            namedLocation: context.namedLocation('autoSelect'),
-          ),
           SettingsSection(
             title: t.pages.settings.routing.title,
             icon: Icons.route_rounded,
@@ -181,17 +173,6 @@ class SettingsPage extends HookConsumerWidget {
             title: t.pages.settings.inbound.title,
             icon: Icons.input_rounded,
             namedLocation: context.namedLocation('inboundOptions'),
-          ),
-          SettingsSection(
-            title: t.pages.settings.tlsTricks.title,
-            icon: Icons.content_cut_rounded,
-            namedLocation: context.namedLocation('tlsTricks'),
-          ),
-          SettingsSection(
-            title: t.pages.settings.advanced.title,
-            icon: Icons.construction_rounded,
-            subtitle: Text(t.pages.settings.advanced.subtitle),
-            namedLocation: context.namedLocation('advanced'),
           ),
           if ((PlatformUtils.isIOS || PlatformUtils.isMacOS) &&
               ref.watch(hiddifyCoreServiceProvider).core.hasVpnProfile)

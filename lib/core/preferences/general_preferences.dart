@@ -159,7 +159,7 @@ abstract class Preferences {
   /// ConfigOptions.killSwitchInQuickSettings). The defaults are the rows it always had.
   static final quickSettingsItems = PreferencesNotifier.create<List<String>, List<String>>(
     "quick_settings_items",
-    <String>["mode", "lan", "extra", "unblocker"],
+    <String>["mode", "lan"],
   );
 
   static final markNewProfileActive = PreferencesNotifier.create<bool, bool>("mark_new_profile_active", true);
