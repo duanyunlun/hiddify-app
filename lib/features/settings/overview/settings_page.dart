@@ -174,6 +174,12 @@ class SettingsPage extends HookConsumerWidget {
             icon: Icons.input_rounded,
             namedLocation: context.namedLocation('inboundOptions'),
           ),
+          SettingsSection(
+            title: t.pages.settings.coreUpdate.title,
+            subtitle: Text(t.pages.settings.coreUpdate.subtitle),
+            icon: Icons.memory_rounded,
+            namedLocation: context.namedLocation('coreUpdate'),
+          ),
           if ((PlatformUtils.isIOS || PlatformUtils.isMacOS) &&
               ref.watch(hiddifyCoreServiceProvider).core.hasVpnProfile)
             Material(

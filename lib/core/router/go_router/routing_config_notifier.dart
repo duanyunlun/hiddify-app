@@ -10,6 +10,7 @@ import 'package:hiddify/core/router/go_router/refresh_listenable.dart';
 import 'package:hiddify/features/about/widget/about_page.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_list_page.dart';
 import 'package:hiddify/features/connections/widget/connections_page.dart';
+import 'package:hiddify/features/core_update/overview/core_update_page.dart';
 import 'package:hiddify/features/filternet/widget/filternet_report_page.dart';
 import 'package:hiddify/features/home/widget/home_page.dart';
 import 'package:hiddify/features/home_widget/home_widget_links.dart';
@@ -241,6 +242,12 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                       path: 'auto-select',
                       pageBuilder: (_, state) =>
                           customTransition(TransitionType.slide, state.pageKey, const AutoSelectPage()),
+                    ),
+                    GoRoute(
+                      name: 'coreUpdate',
+                      path: 'core-update',
+                      pageBuilder: (_, state) =>
+                          customTransition(TransitionType.slide, state.pageKey, const CoreUpdatePage()),
                     ),
                     GoRoute(
                       name: 'routingOptions',

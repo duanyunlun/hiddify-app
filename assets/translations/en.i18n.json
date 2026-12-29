@@ -1615,6 +1615,26 @@
           "selectProfile": "Select profile",
           "conduitPairingId": "Conduit pairing ID"
         }
+      },
+      "coreUpdate": {
+        "title": "Core version & updates",
+        "subtitle": "Official sing-box Stable / Beta channel",
+        "currentVersion": "Current core",
+        "remoteVersion": "Latest available",
+        "channelLabel": "Update channel",
+        "stableChannel": "Stable",
+        "betaChannel": "Beta",
+        "bundled": "bundled",
+        "checkUpdate": "Check for core updates",
+        "installAndRestart": "Download & hot-swap",
+        "revertBundled": "Revert to bundled core",
+        "downloading": "Downloading and verifying core...",
+        "upToDate": "Up to date",
+        "updatedToast": "Core updated and restarted",
+        "revertedToast": "Reverted to bundled core",
+        "androidNoteTitle": "Android core updates",
+        "androidNoteMsg": "Android blocks executing downloaded native libraries from app data directories. Switch channels here to check for a matching APK release.",
+        "downloadApk": "Open APK release ${tag}"
       }
     },
     "filternet": {

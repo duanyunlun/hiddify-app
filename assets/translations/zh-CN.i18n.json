@@ -1614,6 +1614,26 @@
           "selectProfile": "选择配置文件",
           "conduitPairingId": "Conduit 配对 ID"
         }
+      },
+      "coreUpdate": {
+        "title": "核心版本与更新",
+        "subtitle": "官方 sing-box 稳定版 / 测试版双路切换",
+        "currentVersion": "当前核心",
+        "remoteVersion": "远程最新版本",
+        "channelLabel": "更新通道",
+        "stableChannel": "稳定版",
+        "betaChannel": "测试版",
+        "bundled": "内置",
+        "checkUpdate": "检查核心更新",
+        "installAndRestart": "下载并热更新核心",
+        "revertBundled": "恢复内置核心",
+        "downloading": "正在下载并校验 SHA-256...",
+        "upToDate": "已是最新版本",
+        "updatedToast": "核心已更新并重启",
+        "revertedToast": "已恢复为内置核心",
+        "androidNoteTitle": "Android 核心更新说明",
+        "androidNoteMsg": "受 Android 安全限制，应用无法动态执行下载目录中的原生库。在此切换通道后，可检测并下载对应通道的 APK 安装包。",
+        "downloadApk": "打开 APK 发布页 ${tag}"
       }
     },
     "filternet": {

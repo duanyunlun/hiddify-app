@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:hiddify/hiddifycore/core_interface/core_channel_paths.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_ports.dart';
 import 'package:hiddify/hiddifycore/core_interface/windows_crash.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
@@ -82,8 +83,13 @@ class CoreProcess {
   bool get stopping => _stopping;
 
   /// The launcher of this build, or null when it has none (tests, or a core built before it).
-  static String? executablePath() {
+  /// When [workingDir] is given, a downloaded core in `<workingDir>/cores/<channel>/` is preferred.
+  static String? executablePath({String? workingDir}) {
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
+    if (workingDir != null) {
+      final override = CoreChannelPaths.resolveEngineExecutable(workingDir);
+      if (override != null) return override;
+    }
     final directory = p.dirname(Platform.resolvedExecutable);
     final String path;
     if (PlatformUtils.isWindows) {

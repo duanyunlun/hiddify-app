@@ -170,6 +170,9 @@ abstract class Preferences {
   /// too, not only to stable releases.
   static final betaUpdates = PreferencesNotifier.create<bool, bool>("beta_updates", false);
 
+  /// Active official upstream sing-box core channel (`"stable"` or `"beta"`).
+  static final coreChannel = PreferencesNotifier.create<String, String>("core_channel", "stable");
+
   /// Whether a copy that updates itself (outside a store) looks for a new version on its own, once a
   /// day after the start. A check from About runs either way.
   static final autoCheckUpdates = PreferencesNotifier.create<bool, bool>("auto_check_updates", true);

@@ -179,7 +179,7 @@ class CoreInterfaceDesktop extends CoreInterface with InfraLogger {
 
   @override
   Future<String> setup(Directories directories, bool debug, int mode) async {
-    final executable = CoreProcess.executablePath();
+    final executable = CoreProcess.executablePath(workingDir: directories.workingDir.path);
     if (executable == null) return _setupLibrary(directories, debug, mode);
     if (!libraryForFrontend) return _setupProcess(executable, directories, debug, mode);
     final error = await _prepareEngine(executable, directories, debug, mode);
@@ -200,7 +200,7 @@ class CoreInterfaceDesktop extends CoreInterface with InfraLogger {
       return 'mTLS setup failed: $e';
     }
     _startEngineProcess = () => _startProcessRetrying(
-      executable: executable,
+      executable: CoreProcess.executablePath(workingDir: directories.workingDir.path) ?? executable,
       baseDir: directories.baseDir.path,
       workingDir: directories.workingDir.path,
       tempDir: directories.tempDir.path,
@@ -320,7 +320,7 @@ class CoreInterfaceDesktop extends CoreInterface with InfraLogger {
     }
 
     _startProcess = () => _startProcessRetrying(
-      executable: executable,
+      executable: CoreProcess.executablePath(workingDir: directories.workingDir.path) ?? executable,
       baseDir: directories.baseDir.path,
       workingDir: directories.workingDir.path,
       tempDir: directories.tempDir.path,

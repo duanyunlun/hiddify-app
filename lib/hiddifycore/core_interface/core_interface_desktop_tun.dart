@@ -5,6 +5,7 @@ import 'package:grpc/grpc.dart';
 import 'package:hiddify/core/model/directories.dart';
 import 'package:hiddify/hiddifycore/core_interface/admin_permission_refused.dart';
 import 'package:hiddify/hiddifycore/core_interface/appimage_service.dart';
+import 'package:hiddify/hiddifycore/core_interface/core_channel_paths.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_interface.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_interface_desktop.dart';
 import 'package:hiddify/hiddifycore/core_interface/kill_switch_rule.dart';
@@ -106,6 +107,11 @@ class CoreInterfaceDesktopTun extends CoreInterfaceDesktop {
   Stream<void> get clientChanges => _clientChanges.stream;
 
   String get _cliPath {
+    final workDir = _workingDirectory?.path;
+    if (workDir != null) {
+      final override = CoreChannelPaths.resolveCliExecutable(workDir);
+      if (override != null) return override;
+    }
     final dir = p.dirname(Platform.resolvedExecutable);
     if (!PlatformUtils.isWindows) return p.join(dir, 'HiddifyCli');
     // Windows' console launcher is HiddifyCore.exe; cores before it shipped HiddifyCli.exe.

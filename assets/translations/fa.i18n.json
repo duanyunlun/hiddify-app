@@ -1615,6 +1615,26 @@
           "selectProfile": "انتخاب پروفایل",
           "conduitPairingId": "شناسه جفت‌سازی Conduit"
         }
+      },
+      "coreUpdate": {
+        "title": "نسخه و به‌روزرسانی هسته",
+        "subtitle": "کانال پایدار / بتای رسمی sing-box",
+        "currentVersion": "هسته فعلی",
+        "remoteVersion": "آخرین نسخهٔ موجود",
+        "channelLabel": "کانال به‌روزرسانی",
+        "stableChannel": "پایدار",
+        "betaChannel": "بتا",
+        "bundled": "داخلی",
+        "checkUpdate": "بررسی به‌روزرسانی هسته",
+        "installAndRestart": "دانلود و جایگزینی",
+        "revertBundled": "بازگشت به هستهٔ داخلی",
+        "downloading": "در حال دانلود و بررسی SHA-256...",
+        "upToDate": "به‌روز است",
+        "updatedToast": "هسته به‌روزرسانی و راه‌اندازی مجدد شد",
+        "revertedToast": "به هستهٔ داخلی بازگشت",
+        "androidNoteTitle": "به‌روزرسانی هسته در اندروید",
+        "androidNoteMsg": "اندروید اجازهٔ اجرای کتابخانه‌های دانلودشده در پوشهٔ برنامه را نمی‌دهد. برای کانال انتخابی، فایل APK منطبق بررسی می‌شود.",
+        "downloadApk": "باز کردن نسخهٔ APK ${tag}"
       }
     },
     "filternet": {
