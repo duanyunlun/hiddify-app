@@ -16,7 +16,6 @@ import 'package:hiddify/features/proxy/data/single_proxy_config.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
-import 'package:hiddify/features/proxy/service_check/service_check_dialog.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hiddify/features/proxy/widget/server_upgrade.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
@@ -167,17 +166,6 @@ class ProxyInfoDialog extends ConsumerWidget with PresLogger {
       actions: [
         Row(
           children: [
-            if (!const {'direct', 'block', 'dns'}.contains(proxy.type.toLowerCase()))
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: () => ServiceCheckDialog.show(
-                  context,
-                  tag: proxy.tag,
-                  name: proxy.isGroup ? groupDisplayName(proxy.tagDisplay, t) : proxy.tagDisplay,
-                ),
-                icon: const Icon(Icons.fact_check_outlined),
-                tooltip: t.dialogs.proxyInfo.services,
-              ),
             if (canShare) ...[
               IconButton(
                 visualDensity: VisualDensity.compact,

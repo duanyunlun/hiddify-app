@@ -43,13 +43,23 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
         actions: [
           // one filter: the profile's, which the core applies (keep top), and the list's "invalid"
           const ProxiesFilterAction(),
-          PopupMenuButton<ProxiesSort>(
-            initialValue: sortBy,
-            onSelected: ref.read(proxiesSortNotifierProvider.notifier).update,
-            icon: const Icon(Icons.import_export_rounded),
-            tooltip: t.pages.proxies.sort,
-            itemBuilder: (context) {
-              return [...ProxiesSort.values.map((e) => PopupMenuItem(value: e, child: Text(e.present(t))))];
+          Builder(
+            builder: (context) {
+              const visibleSorts = [
+                ProxiesSort.unsorted,
+                ProxiesSort.name,
+                ProxiesSort.delay,
+                ProxiesSort.usage,
+              ];
+              return PopupMenuButton<ProxiesSort>(
+                initialValue: visibleSorts.contains(sortBy) ? sortBy : ProxiesSort.delay,
+                onSelected: ref.read(proxiesSortNotifierProvider.notifier).update,
+                icon: const Icon(Icons.import_export_rounded),
+                tooltip: t.pages.proxies.sort,
+                itemBuilder: (context) {
+                  return [...visibleSorts.map((e) => PopupMenuItem(value: e, child: Text(e.present(t))))];
+                },
+              );
             },
           ),
           // "Signal style" (off by default) shows pings as the signal instead of numbers; "Flag
@@ -310,17 +320,6 @@ class _ProxiesMenu extends ConsumerWidget {
           trailingIcon: signal ? const Icon(Icons.check_rounded, size: 20) : null,
           onPressed: () => ref.read(proxyPingStyleNotifierProvider.notifier).toggle(),
           child: Semantics(toggled: signal, child: Text(t.pages.proxies.signalStyle)),
-        ),
-        // the marks of the proxies picked before (the history icon) go, of every profile.
-        // Only while connected: the core that runs the proxies keeps the marks, and with
-        // none running the call reached no core (mobile) or one that keeps other marks
-        // (the VPN service of a desktop), so the marks were back at the next connect
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.history_toggle_off_rounded),
-          onPressed: ref.watch(serviceRunningProvider)
-              ? () => ref.read(proxiesOverviewNotifierProvider.notifier).clearUsedMarks()
-              : null,
-          child: Text(t.pages.proxies.clearUsedMarks),
         ),
         const Divider(height: 1),
         SubmenuButton(

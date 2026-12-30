@@ -21,7 +21,6 @@ import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart' show proxyFlagNotifierProvider;
 import 'package:hiddify/features/proxy/widget/proxy_icon.dart';
 import 'package:hiddify/features/proxy/widget/proxy_type_label.dart';
-import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
@@ -147,15 +146,12 @@ class _StepRow extends StatelessWidget {
     this.subtitle = const SizedBox.shrink(),
     this.height = _rowHeight,
     this.trailing,
-    this.end,
     this.onLongPress,
   });
 
   final double height;
   final Widget? trailing;
 
-  /// Before the chevron of a row without [trailing]: the upload speed of the proxy in use.
-  final Widget? end;
   final Color color;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -209,7 +205,6 @@ class _StepRow extends StatelessWidget {
                 // room for the trailing widget's badge, clear of the card's rounded corner
                 const Gap(24),
               ] else ...[
-                if (end case final end?) ...[const Gap(8), end, const Gap(12)],
                 Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 const Gap(12),
               ],
@@ -275,48 +270,6 @@ TextStyle? _nameStyle(BuildContext context, StepStatus status) => Theme.of(conte
   color: Theme.of(context).colorScheme.onSurface.withValues(alpha: status == StepStatus.waiting ? .45 : 1),
 );
 
-// ---------- the speed of the proxy in use ----------
-
-/// How fast the proxy in use uploads and downloads: a tap measures the upload, a long press the
-/// download. A speed from an earlier run is never shown here, and a fresh one only for [_shownFor]
-/// after its test ends; the gauge then shows again.
-class _SpeedChip extends HookConsumerWidget {
-  const _SpeedChip(this.server, {super.key});
-  final OutboundInfo server;
-
-  static const _shownFor = Duration(seconds: 20);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final busy = server.uploadTesting || server.uploadQueued || server.downloadTesting || server.downloadQueued;
-    // a result shows only once this card saw its test run
-    final shown = useState(false);
-    final wasBusy = useRef(false);
-    useEffect(() {
-      Timer? timer;
-      if (busy) {
-        shown.value = true;
-      } else if (wasBusy.value) {
-        timer = Timer(_shownFor, () => shown.value = false);
-      }
-      wasBusy.value = busy;
-      return timer?.cancel;
-    }, [busy]);
-    int fresh(int value, bool cached) => shown.value && !cached ? value : 0;
-    final notifier = ref.read(activeProxyNotifierProvider.notifier);
-    return UploadSpeedChip(
-      speed: fresh(server.uploadSpeed.toInt(), server.uploadSpeedCached),
-      testing: server.uploadTesting,
-      queued: server.uploadQueued,
-      onTest: notifier.uploadTest,
-      downloadSpeed: fresh(server.downloadSpeed.toInt(), server.downloadSpeedCached),
-      downloadTesting: server.downloadTesting,
-      downloadQueued: server.downloadQueued,
-      onDownloadTest: notifier.downloadTest,
-    );
-  }
-}
-
 // ---------- the proxy row: how the server was picked, its name, IP and protocol ----------
 
 class _ProxyRow extends ConsumerWidget {
@@ -340,9 +293,6 @@ class _ProxyRow extends ConsumerWidget {
     return _StepRow(
       color: theme.cardTheme.color ?? s.surfaceContainerLow,
       onTap: () => context.goNamed('proxies'),
-      // how fast the proxy in use uploads and downloads: a tap measures the upload, a long press the
-      // download
-      end: connected ? _SpeedChip(server, key: ValueKey(server.tag)) : null,
       flag: InkWell(
         onTap: () async {
           await urlTest();

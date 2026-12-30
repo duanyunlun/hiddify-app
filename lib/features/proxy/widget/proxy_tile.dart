@@ -17,7 +17,6 @@ import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hiddify/features/proxy/widget/proxy_icon.dart';
 import 'package:hiddify/features/proxy/widget/proxy_type_label.dart';
 import 'package:hiddify/features/proxy/widget/server_upgrade.dart';
-import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/gen/assets.gen.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/utils/custom_loggers.dart';
@@ -70,24 +69,6 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
     final colors = _RowColors.of(context);
     // the proxy gave up, or rests: the row fades; of one that gave up the red word stays bright
     final faded = state == ProxyRowState.failed || state == ProxyRowState.resting;
-    // tested for its upload or download speed, or being tested: the speeds show under the ping
-    // a proxy whose ping and both speeds failed shows the ping's cross alone
-    final allFailed =
-        state == ProxyRowState.pingFailed &&
-        proxy.uploadSpeed < 0 &&
-        proxy.downloadSpeed < 0 &&
-        !proxy.uploadTesting &&
-        !proxy.uploadQueued &&
-        !proxy.downloadTesting &&
-        !proxy.downloadQueued;
-    final uploaded =
-        !allFailed &&
-        (proxy.uploadTesting ||
-            proxy.uploadQueued ||
-            proxy.uploadSpeed != 0 ||
-            proxy.downloadTesting ||
-            proxy.downloadQueued ||
-            proxy.downloadSpeed != 0);
     // the user asked to keep this proxy loaded whatever its ping: the flag wears a pin
     final pinned = ref.watch(
       activeProfileProvider.select((profile) {
@@ -177,40 +158,14 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
               // the tap area hugs the ping; the rest of the row keeps its own tap and long press
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                // a tap tests this proxy's ping, a long press its upload speed
+                // a tap tests this proxy's ping
                 onTap: testable ? () => ref.read(proxiesOverviewNotifierProvider.notifier).urlTest(proxy.tag) : null,
-                // one queued or measured now is not asked for again
-                onLongPress: testable && !proxy.uploadTesting && !proxy.uploadQueued
-                    ? () => ref.read(proxiesOverviewNotifierProvider.notifier).uploadTest(proxy.tag)
-                    : null,
                 child: Padding(
-                  padding: uploaded ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2) : const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(6),
                   child: quiet ? ping : _switching(ping, const Duration(milliseconds: 250)),
                 ),
               ),
             ),
-            if (uploaded)
-              // a tap tests the upload again, a long press the download
-              // of a proxy at rest, as dim as its ping
-              Opacity(
-                opacity: state == ProxyRowState.resting ? .55 : 1,
-                child: IgnorePointer(
-                  ignoring: !testable,
-                  child: UploadSpeedChip(
-                    speed: proxy.uploadSpeed.toInt(),
-                    testing: proxy.uploadTesting,
-                    queued: proxy.uploadQueued,
-                    cached: proxy.uploadSpeedCached,
-                    onTest: () => ref.read(proxiesOverviewNotifierProvider.notifier).uploadTest(proxy.tag),
-                    downloadSpeed: proxy.downloadSpeed.toInt(),
-                    downloadTesting: proxy.downloadTesting,
-                    downloadQueued: proxy.downloadQueued,
-                    downloadCached: proxy.downloadSpeedCached,
-                    onDownloadTest: () => ref.read(proxiesOverviewNotifierProvider.notifier).downloadTest(proxy.tag),
-                    dense: true,
-                  ),
-                ),
-              ),
           ],
         ),
       ),

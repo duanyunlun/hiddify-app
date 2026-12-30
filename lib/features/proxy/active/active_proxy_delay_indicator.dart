@@ -135,8 +135,6 @@ class ActiveProxyDelayIndicator extends HookConsumerWidget with InfraLogger {
               loggy.error("Error during ${offer ? "switch to lowest" : "URL test"}: $e");
             }
           },
-          // the upload speed of the proxy in use, shown on the proxy card
-          onLongPress: offer || dead ? null : () => ref.read(activeProxyNotifierProvider.notifier).uploadTest(),
           borderRadius: BorderRadius.circular(18),
           child: AnimatedPadding(
             duration: const Duration(milliseconds: 350),

@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
@@ -14,27 +13,19 @@ import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/proxy_tile.dart';
-import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
-import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart';
 
 /// How the picker's list is ordered.
-enum _Sort { profile, ping, download, upload }
+enum _Sort { profile, ping }
 
 /// The status quick filters.
 enum _Status { answering, paused }
 
 /// The quick filters that narrow the list; each kind of filter counts with the others in place.
 enum _Facet { status, protocol, transport, country }
-
-/// How many proxies the picker's speed test hands the core beside the ones measured at once (they
-/// connect meanwhile), how long it waits for the core to say it tests one, and for the test to end.
-const _speedTestsAhead = 2;
-const _speedTestSeen = Duration(seconds: 4);
-const _speedTestWait = Duration(minutes: 2);
 
 /// How many "the fastest" are, to test or to choose.
 const _fastest = 10;
@@ -148,14 +139,6 @@ class KeepTagsDialog extends HookConsumerWidget {
     // being tested until a newer result is in
     final pinging = useState(const <String, int>{});
     final pingTimeout = useRef<Timer?>(null);
-    // the speed test under way: another one, or the picker closing, ends it
-    final speedRun = useRef(0);
-    useEffect(
-      () =>
-          () => speedRun.value++,
-      const [],
-    );
-    final liveNow = useRef(const <String, OutboundInfo>{});
     useEffect(
       () =>
           () => pingTimeout.value?.cancel(),
@@ -278,17 +261,6 @@ class KeepTagsDialog extends HookConsumerWidget {
           final delay = answers(x) ? delayOf(x).compareTo(delayOf(y)) : 0;
           return delay != 0 ? delay : byOrder(a, b);
         });
-      // by the one speed, then the other, then ping, as on the proxy page
-      case _Sort.download:
-        shown.sort((a, b) {
-          final speed = compareBySpeeds(info(a), info(b), uploadFirst: false);
-          return speed != 0 ? speed : byOrder(a, b);
-        });
-      case _Sort.upload:
-        shown.sort((a, b) {
-          final speed = compareBySpeeds(info(a), info(b), uploadFirst: true);
-          return speed != 0 ? speed : byOrder(a, b);
-        });
     }
 
     // the counts each filter would show, with the other filters in place
@@ -315,50 +287,8 @@ class KeepTagsDialog extends HookConsumerWidget {
         fastestProxies([for (final tag in among) info(tag)], count);
 
     final n = selected.value.length;
-    // the tests run on the proxies that run: those shown, or the chosen ones
-    final chosenLive = tags.where((tag) => selected.value.contains(tag) && live.containsKey(tag)).toList();
+    // the tests run on the proxies that run: those shown
     final shownLive = shown.where(live.containsKey).toList();
-
-    // the speed test hands the core a few proxies at a time, and the next as each is done: the
-    // picker closed, or another test started, nothing more is asked for. All of them asked for at
-    // once kept the core testing, a hundred proxies on, long after the picker was gone, and a test
-    // of the proxy page waited behind them.
-    liveNow.value = live;
-    Future<void> speedTestTags(List<String> targets) async {
-      final run = ++speedRun.value;
-      final notifier = ref.read(proxiesOverviewNotifierProvider.notifier);
-      final atOnce = ref.read(ConfigOptions.speedTestParallel).clamp(1, 10) + _speedTestsAhead;
-      bool stopped() => speedRun.value != run;
-      bool testing(String tag) {
-        final proxy = liveNow.value[tag];
-        // a test waiting for its turn has not ended either
-        return proxy != null &&
-            (proxy.uploadTesting || proxy.uploadQueued || proxy.downloadTesting || proxy.downloadQueued);
-      }
-
-      final left = [...targets];
-      Future<void> worker() async {
-        while (left.isNotEmpty && !stopped()) {
-          final tag = left.removeAt(0);
-          await notifier.speedTest(tag);
-          // the core says it tests it a moment after it was asked, then that it is done
-          final asked = DateTime.now();
-          var seen = false;
-          while (!stopped()) {
-            await Future<void>.delayed(const Duration(milliseconds: 300));
-            final waited = DateTime.now().difference(asked);
-            if (testing(tag)) {
-              seen = true;
-            } else if (seen || waited > _speedTestSeen) {
-              break;
-            }
-            if (waited > _speedTestWait) break;
-          }
-        }
-      }
-
-      await Future.wait([for (var i = 0; i < atOnce; i++) worker()]);
-    }
 
     // a ping costs next to nothing: it runs at once on the proxies shown, the ones at rest too,
     // which the core loads a few at a time for it
@@ -400,18 +330,7 @@ class KeepTagsDialog extends HookConsumerWidget {
       _ => false,
     };
 
-    // a speed test sends megabytes through each: the speed test dialog says how much first
-    Future<void> speedTest() async {
-      final target = await ref
-          .read(dialogNotifierProvider.notifier)
-          .showPickerSpeedTest(shown: shownLive.length, chosen: chosenLive.length);
-      if (target == null) return;
-      // every one of them, as its dialog said: the picker is where they are compared. One at rest
-      // is tested by its tag: the core loads it for the test and lets it rest again after it
-      await speedTestTags(target == SpeedTestTarget.chosen ? chosenLive : shownLive);
-    }
-
-    // the rows show both speeds: a sort needs not change what the speed test measures
+    // the rows show pings: keep the picker's sort concise
     void setSort(_Sort value) => sort.value = value;
 
     Future<void> wake() async {
@@ -628,8 +547,6 @@ class KeepTagsDialog extends HookConsumerWidget {
                             for (final (value, label, icon) in [
                               (_Sort.profile, text.sortProfile, Icons.format_list_numbered_rounded),
                               (_Sort.ping, text.sortPing, Icons.signal_cellular_alt_rounded),
-                              (_Sort.download, text.sortDownload, Icons.arrow_downward_rounded),
-                              (_Sort.upload, text.sortUpload, Icons.arrow_upward_rounded),
                             ])
                               MenuItemButton(
                                 leadingIcon: Icon(icon, size: 20),
@@ -697,29 +614,16 @@ class KeepTagsDialog extends HookConsumerWidget {
                             ],
                           ),
                         ),
-                        // the tests, as on the proxy page: the speed test over the ping
+                        // the ping test, as on the proxy page
                         if (connected)
                           PositionedDirectional(
                             end: 16,
                             bottom: 16,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                FloatingActionButton.small(
-                                  heroTag: 'keep-tags-speed-test',
-                                  onPressed: shownLive.isEmpty && chosenLive.isEmpty ? null : speedTest,
-                                  tooltip: t.pages.proxies.speedTest.title,
-                                  child: const Icon(Icons.speed_rounded),
-                                ),
-                                const Gap(12),
-                                FloatingActionButton(
-                                  heroTag: 'keep-tags-ping',
-                                  onPressed: shownLive.isEmpty ? null : ping,
-                                  tooltip: t.pages.proxies.testDelay,
-                                  child: const Icon(Icons.bolt_rounded),
-                                ),
-                              ],
+                            child: FloatingActionButton(
+                              heroTag: 'keep-tags-ping',
+                              onPressed: shownLive.isEmpty ? null : ping,
+                              tooltip: t.pages.proxies.testDelay,
+                              child: const Icon(Icons.bolt_rounded),
                             ),
                           ),
                       ],

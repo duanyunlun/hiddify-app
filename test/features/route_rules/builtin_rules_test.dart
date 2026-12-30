@@ -518,13 +518,11 @@ void main() {
       expect(find.text('rule page 2'), findsOneWidget);
     });
 
-    testWidgets('opens the route test from its menu', (tester) async {
+    testWidgets('hides the route test item from its menu', (tester) async {
       await show(tester);
       await tester.tap(find.byIcon(Icons.more_vert_rounded));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Test route'));
-      await tester.pumpAndSettle();
-      expect(find.text('route test page'), findsOneWidget);
+      expect(find.text('Test route'), findsNothing);
     });
 
     testWidgets('blocks the other traffic when the user picks Block', (tester) async {

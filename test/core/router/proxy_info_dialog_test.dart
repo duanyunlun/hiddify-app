@@ -146,7 +146,8 @@ void main() {
     addTearDown(tester.view.reset);
     final t = await show(tester, OutboundInfo(tag: 'proxy', tagDisplay: 'proxy', type: 'VLESS', urlTestDelay: 120));
     final close = tester.getCenter(find.text(t.common.close)).dy;
-    for (final icon in const [Icons.fact_check_outlined, Icons.edit_rounded, Icons.ios_share_rounded]) {
+    expect(find.byIcon(Icons.fact_check_outlined), findsNothing);
+    for (final icon in const [Icons.edit_rounded, Icons.ios_share_rounded]) {
       expect(find.byIcon(icon), findsOneWidget);
       expect(tester.getCenter(find.byIcon(icon)).dy, moreOrLessEquals(close, epsilon: 1), reason: '$icon');
     }

@@ -294,14 +294,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                             ),
                           ],
                         ),
-                        // the connections page, open on its route test; here at any
-                        // width, so back returns to the rules
-                        GoRoute(
-                          name: 'routeTest',
-                          path: 'route-test',
-                          pageBuilder: (_, state) =>
-                              customTransition(TransitionType.slide, state.pageKey, const ConnectionsPage(openRouteTest: true)),
-                        ),
                         GoRoute(
                           name: 'appList',
                           path: 'app-list',

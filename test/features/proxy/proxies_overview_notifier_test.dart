@@ -352,12 +352,12 @@ void main() {
       expect(repository.tested, ['b']);
     });
 
-    testWidgets("a long press on the ping tests the proxy's upload speed", (tester) async {
+    testWidgets('a long press on the ping does not start an upload speed test', (tester) async {
       await open(tester);
       await row(tester, proxy('a', 182));
       await tester.longPress(ping());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(repository.uploaded, [('a', 1 << 20)]);
+      expect(repository.uploaded, isEmpty);
       expect(repository.tested, isEmpty);
     });
 

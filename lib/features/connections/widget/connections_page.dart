@@ -4,7 +4,6 @@ import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/features/connections/notifier/connections_notifier.dart';
-import 'package:hiddify/features/connections/widget/route_test_card.dart';
 import 'package:hiddify/features/route_rules/model/quick_rule_parser.dart';
 import 'package:hiddify/features/route_rules/notifier/rules_notifier.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
@@ -20,12 +19,9 @@ import 'package:material_ui/material_ui.dart';
 String trafficTotals(int upload, int download) => '\u2066↑ ${upload.size()}  ↓ ${download.size()}\u2069';
 
 /// The connections the core carries now, with the rule and the proxies each went through and its
-/// traffic, and a route test: where a site would go, without opening it.
+/// traffic.
 class ConnectionsPage extends HookConsumerWidget {
-  const ConnectionsPage({super.key, this.openRouteTest = false});
-
-  /// Whether the page opens with the fields of the route test.
-  final bool openRouteTest;
+  const ConnectionsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,24 +29,9 @@ class ConnectionsPage extends HookConsumerWidget {
     final c = t.pages.connections;
     final connections = ref.watch(connectionsNotifierProvider);
     final filter = useState('');
-    final routeTest = ref.watch(routeTestNotifierProvider);
     final list = connections.value;
     final shown = list?.connections.where((connection) => connectionMatches(connection, filter.value)).toList();
     final query = filter.value.trim();
-
-    useEffect(() {
-      // a provider cannot change while the widgets build
-      if (openRouteTest) Future.microtask(() => context.mounted ? ref.read(routeTestNotifierProvider.notifier).open() : null);
-      return null;
-    }, const []);
-
-    // one box both searches the connections and names a site to test the route of; with no site, the
-    // test opens to fill in
-    void testRoute() {
-      if (routeTest?.result?.isLoading ?? false) return;
-      final notifier = ref.read(routeTestNotifierProvider.notifier);
-      query.isEmpty ? notifier.open() : notifier.testSite(query);
-    }
 
     Future<void> close(String? id) async {
       final result = await ref.read(connectionsNotifierProvider.notifier).close(id);
@@ -91,38 +72,17 @@ class ConnectionsPage extends HookConsumerWidget {
                       hintText: c.filter,
                       hintMaxLines: 2,
                       border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        tooltip: c.testRoute,
-                        icon: const Icon(Icons.alt_route_rounded),
-                        onPressed: testRoute,
-                      ),
                     ),
                     onChanged: (value) => filter.value = value,
-                    onSubmitted: (_) => testRoute(),
                   ),
                 ),
               ),
-              if (query.isNotEmpty && list != null && shown!.isEmpty && routeTest?.result == null)
+              if (query.isNotEmpty && list != null && shown!.isEmpty)
                 SliverPadding(
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
                   sliver: SliverToBoxAdapter(
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(c.noMatch(query: query), style: Theme.of(context).textTheme.bodyMedium)),
-                        const Gap(8),
-                        FilledButton.tonalIcon(
-                          icon: const Icon(Icons.alt_route_rounded),
-                          label: Text(c.testRoute),
-                          onPressed: testRoute,
-                        ),
-                      ],
-                    ),
+                    child: Text(c.noMatch(query: query), style: Theme.of(context).textTheme.bodyMedium),
                   ),
-                ),
-              if (routeTest != null)
-                const SliverPadding(
-                  padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
-                  sliver: SliverToBoxAdapter(child: RouteTestCard()),
                 ),
               // iOS cannot tell which app opened a connection
               if (!PlatformUtils.isIOS)
