@@ -1,18 +1,13 @@
-import 'dart:async';
-
 import 'package:accessibility_tools/accessibility_tools.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:hiddify/core/app_info/app_info_provider.dart';
 import 'package:hiddify/core/localization/fallback_localizations.dart';
 import 'package:hiddify/core/localization/locale_extensions.dart';
 import 'package:hiddify/core/localization/locale_preferences.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/constants.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
-import 'package:hiddify/core/preferences/general_preferences.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/router/go_router/go_router_notifier.dart';
 import 'package:hiddify/core/router/go_router/helper/active_breakpoint_notifier.dart';
 import 'package:hiddify/core/theme/app_theme.dart';
@@ -21,11 +16,8 @@ import 'package:hiddify/core/theme/theme_preferences.dart';
 import 'package:hiddify/core/utils/low_battery.dart';
 import 'package:hiddify/core/widget/ambient_motion.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_based_routing_notifier.dart';
-import 'package:hiddify/features/app_update/notifier/app_update_notifier.dart';
-import 'package:hiddify/features/app_update/notifier/app_updater.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/connection/widget/connection_wrapper.dart';
-import 'package:hiddify/features/crash_report/notifier/crash_report_notifier.dart';
 import 'package:hiddify/features/crash_report/notifier/trace_session_notifier.dart';
 import 'package:hiddify/features/home_widget/home_widget_sync.dart';
 import 'package:hiddify/features/kill_switch/data/kill_switch_firewall.dart';
@@ -39,14 +31,9 @@ import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:upgrader/upgrader.dart';
 
 bool _debugAccessibility = false;
 bool isOnPauseCalled = false;
-
-const _telegramOfferDelay = Duration(minutes: 2);
-const _telegramFirstOfferAfter = Duration(days: 3);
-const _telegramOfferEvery = Duration(days: 30);
 
 class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
   const App({super.key});
@@ -76,7 +63,6 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
     final theme = AppTheme(themeMode, locale.preferredFontFamily);
     // read by bootstrap before the first frame, so the app does not start in the default blue (#2862)
     final systemColors = ref.watch(systemColorSchemesProvider).value;
-    final upgrader = ref.watch(upgraderProvider);
     // A window moved to a display of its own (DeX, an external monitor) or back changes what
     // the device is without a restart, so the form factor read at startup goes stale: ask again
     // whenever the window changes. A changed answer rebuilds this widget and, through
@@ -99,54 +85,6 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
     // a kill switch firewall rule left after a crash goes once the user has turned it off
     if (PlatformUtils.isDesktop) ref.listen(killSwitchFirewallReconcilerProvider, (_, _) {});
     if (PlatformUtils.isAndroid || PlatformUtils.isIOS) ref.listen(homeWidgetSyncProvider, (_, _) {});
-
-    // a crash in the previous run is offered for sending once the first frame is up
-    useEffect(() {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(crashReportNotifierProvider.notifier).checkOnStart();
-        // an update whose installer waited for the permission when the system ended the app
-        if (PlatformUtils.isAndroid) unawaited(ref.read(appUpdaterProvider.notifier).resumeInstall());
-      });
-      // outside a store, a new release is looked for a while after the start and then while the app
-      // runs (a desktop app can stay in the tray for weeks); each is offered once per run
-      String? offeredRelease;
-      Future<void> offerUpdate() async {
-        final release = await ref.read(appUpdateNotifierProvider.notifier).autoCheck();
-        if (release == null || release.fullVersion == offeredRelease) return;
-        offeredRelease = release.fullVersion;
-        await ref
-            .read(dialogNotifierProvider.notifier)
-            .showNewVersion(
-              currentVersion: ref.read(appInfoProvider).requireValue.presentVersion,
-              newVersion: release,
-              canIgnore: true,
-            );
-      }
-
-      final updateCheck = Timer(const Duration(seconds: 20), offerUpdate);
-      final updateChecks = Timer.periodic(const Duration(hours: 1), (_) => offerUpdate());
-      // the Telegram channel is offered a few days after the first use, then once a month,
-      // some minutes into a run so it does not meet the update or crash report dialogs
-      final telegramOffer = Timer(_telegramOfferDelay, () async {
-        if (!ref.read(Preferences.introCompleted)) return;
-        final now = DateTime.now();
-        final firstUsed = ref.read(Preferences.firstUsedAt);
-        if (firstUsed == null) {
-          await ref.read(Preferences.firstUsedAt.notifier).update(now);
-          return;
-        }
-        if (now.difference(firstUsed) < _telegramFirstOfferAfter) return;
-        final offered = ref.read(Preferences.telegramChannelOfferedAt);
-        if (offered != null && now.difference(offered) < _telegramOfferEvery) return;
-        await ref.read(Preferences.telegramChannelOfferedAt.notifier).update(now);
-        await ref.read(dialogNotifierProvider.notifier).showTelegramChannel();
-      });
-      return () {
-        updateChecks.cancel();
-        updateCheck.cancel();
-        telegramOffer.cancel();
-      };
-    }, const []);
 
     // updating ActiveBreakpointNotifier value
     useEffect(() {
@@ -219,14 +157,7 @@ class App extends HookConsumerWidget with WidgetsBindingObserver, PresLogger {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (upgrader == null)
-                          page
-                        else
-                          UpgradeAlert(
-                            upgrader: upgrader,
-                            navigatorKey: router.routerDelegate.navigatorKey,
-                            child: page,
-                          ),
+                        page,
                         // a manual "update all" sent to the background, above every page and
                         // under the SnackBars, which show where it sits
                         const ProfilesUpdatePill(),

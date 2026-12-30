@@ -8,7 +8,6 @@ import 'package:hiddify/core/logger/ring/log_ring.dart';
 import 'package:hiddify/core/logger/sinks/file_sink.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/router/bottom_sheets/bottom_sheets_notifier.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/router/go_router/go_router_notifier.dart';
 import 'package:hiddify/features/log/data/log_data_providers.dart';
 import 'package:hiddify/features/log/data/log_path_resolver.dart';
@@ -75,17 +74,6 @@ class LogsShareModal extends ConsumerWidget {
                 await saveFileAs(file, t: t, notifications: notifications);
               },
             ),
-          // everything at once, as the crash dialog sends it: reports, logs, goroutines, the app's
-          // state and the config without servers or secrets, sent to the developers or saved
-          ListTile(
-            leading: const Icon(Icons.folder_zip_outlined),
-            title: Text(t.pages.logs.diagnostics),
-            subtitle: Text(t.pages.logs.diagnosticsMsg),
-            onTap: () async {
-              Navigator.of(context).pop();
-              await ref.read(dialogNotifierProvider.notifier).showReportProblem();
-            },
-          ),
         ],
       ),
     );

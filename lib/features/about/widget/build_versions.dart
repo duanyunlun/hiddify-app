@@ -45,8 +45,8 @@ class BuildVersions extends ConsumerWidget {
     );
   }
 
-  static const _appRepo = "https://github.com/hiddify/hiddify-app/tree/";
-  static const _coreRepo = "https://github.com/hiddify/hiddify-core/tree/";
+  static const _appRepo = "https://github.com/duanyunlun/hiddify-app/tree/";
+  static const _coreRepo = "https://github.com/duanyunlun/hiddify-core/tree/";
 
   /// A commit hash that opens the repository at that commit on GitHub; "unknown" or empty stays plain text.
   Widget _line(BuildContext context, String label, String? open, String? commit, String repo, TextStyle? style, {String? date}) {

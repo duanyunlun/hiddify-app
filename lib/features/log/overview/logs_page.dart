@@ -5,7 +5,6 @@ import 'package:hiddify/core/logger/ring/log_ring.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/preferences/general_preferences.dart';
 import 'package:hiddify/core/router/bottom_sheets/bottom_sheets_notifier.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/log/model/log_level.dart' as engine;
 import 'package:hiddify/features/log/overview/logs_overview_notifier.dart';
@@ -142,18 +141,6 @@ class _LogsPageState extends ConsumerState<LogsPage> with PresLogger {
             },
             showCoreLevel: true,
             showBuffer: !_isOneRow(context),
-            // one tap to the developers: these logs with everything else that explains them
-            action: FilledButton.tonalIcon(
-              onPressed: () => ref.read(dialogNotifierProvider.notifier).showReportProblem(),
-              icon: const Icon(Icons.report_problem_rounded, size: 16),
-              label: Text(t.pages.logs.fullReport),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ),
-            ),
           ),
         ],
       ),

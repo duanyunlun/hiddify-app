@@ -11,7 +11,6 @@ import 'package:hiddify/features/profile/add/phone_import/phone_import_notifier.
 import 'package:hiddify/features/profile/add/phone_import/phone_import_panel.dart';
 import 'package:hiddify/features/profile/add/phone_import/phone_import_server.dart';
 import 'package:hiddify/features/profile/add/profile_files.dart';
-import 'package:hiddify/features/profile/add/widgets/free_btns.dart';
 import 'package:hiddify/features/profile/add/widgets/widgets.dart';
 import 'package:hiddify/features/profile/config_editor/pages/manual_profile_page.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
@@ -22,7 +21,6 @@ import 'package:material_ui/material_ui.dart';
 
 class AddProfileModal extends HookConsumerWidget {
   const AddProfileModal({super.key, this.url, this.files, this.paste = false});
-  // static const warpConsentGiven = "warp_consent_given";
   final String? url;
 
   /// Files the system opened with the app, which the user agreed to add.
@@ -36,7 +34,6 @@ class AddProfileModal extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isLoading = ref.watch(addProfileNotifierProvider).isLoading;
     final currentWidget = ref.watch(addProfilePageNotifierProvider);
-    ref.listen(freeSwitchNotifierProvider, (_, _) {});
     // On Android TV the sheet serves the page a phone sends a link to, while it is open; each
     // link waits for the user to import it here.
     if (ref.watch(isAndroidTvProvider).value ?? false) {
@@ -113,16 +110,11 @@ class AddProfileOptions extends HookConsumerWidget {
   const AddProfileOptions({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // final isLoadingProfile = ref.watch(addProfileNotifierProvider).isLoading;
-    final freeSwitch = ref.watch(freeSwitchNotifierProvider);
     final isTv = ref.watch(isAndroidTvProvider).value ?? false;
     // a TV has no camera to scan with, so it has three buttons; a desktop scans its screen, and
     // has "Other device" too, which a TV does not need since it shows that panel itself
     final threeButtons = isTv;
-    // A TV screen in landscape has room for the buttons and one panel below them: with the phone
-    // panel too, the free list got no height at all. So the free list takes the phone panel's
-    // place while it is on; the sheet keeps serving the phone page meanwhile.
-    final showPhonePanel = isTv && !freeSwitch;
+    final showPhonePanel = isTv;
     final isDesktop = PlatformUtils.isDesktop;
     final gapCount = threeButtons
         ? AddProfileModalConst.fixBtnsGapCountTv
@@ -138,14 +130,10 @@ class AddProfileOptions extends HookConsumerWidget {
       builder: (context, constraints) {
         final fixBtnsHeight = (constraints.maxWidth - AddProfileModalConst.fixBtnsGap * gapCount) / itemCount;
         final phoneHeight = showPhonePanel ? PhoneImportPanel.heightOf(context) + AddProfileModalConst.fixBtnsGap : 0;
-        final fullHeight = fixBtnsHeight + phoneHeight + AddProfileModalConst.navBarHeight + 32;
-        final initial = !freeSwitch ? fullHeight : fullHeight + 180;
-        var min = !freeSwitch ? fullHeight : fullHeight + 100;
-        var max = !freeSwitch ? fullHeight / constraints.maxHeight : 0.85;
-        if (isDesktop) {
-          min = initial;
-          max = initial / constraints.maxHeight;
-        }
+        final fullHeight = fixBtnsHeight + phoneHeight + AddProfileModalConst.fixBtnsGap * 2 + 16;
+        final initial = fullHeight;
+        final min = fullHeight;
+        final max = fullHeight / constraints.maxHeight;
         final sizes = addProfileSheetSizes(
           initial: initial,
           min: min,
@@ -170,12 +158,12 @@ class AddProfileOptions extends HookConsumerWidget {
               autofocus: true,
               includeSemantics: false,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Gap(AddProfileModalConst.fixBtnsGap),
                   FixBtns(height: fixBtnsHeight, canScan: !isTv),
                   if (showPhonePanel) ...[const Gap(AddProfileModalConst.fixBtnsGap), const PhoneImportPanel()],
-                  if (freeSwitch) Expanded(child: FreeBtns(scrollController: scrollController)) else const Spacer(),
-                  const NavBar(),
+                  const Gap(AddProfileModalConst.fixBtnsGap),
                 ],
               ),
             ),

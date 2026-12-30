@@ -11,14 +11,10 @@ import 'package:hiddify/features/about/widget/about_page.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_list_page.dart';
 import 'package:hiddify/features/connections/widget/connections_page.dart';
 import 'package:hiddify/features/core_update/overview/core_update_page.dart';
-import 'package:hiddify/features/filternet/widget/filternet_report_page.dart';
 import 'package:hiddify/features/home/widget/home_page.dart';
 import 'package:hiddify/features/home_widget/home_widget_links.dart';
 import 'package:hiddify/features/intro/widget/intro_page.dart';
-import 'package:hiddify/features/kill_switch/widget/kill_switch_page.dart';
-import 'package:hiddify/features/leak_test/widget/leak_test_page.dart';
 import 'package:hiddify/features/log/overview/logs_page.dart';
-import 'package:hiddify/features/network_check/widget/network_check_page.dart';
 import 'package:hiddify/features/profile/details/profile_details_page.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/profile/overview/profiles_page.dart';
@@ -29,14 +25,11 @@ import 'package:hiddify/features/route_rules/overview/package_names_page.dart';
 import 'package:hiddify/features/route_rules/overview/quick_rules_page.dart';
 import 'package:hiddify/features/route_rules/overview/rule_market_page.dart';
 import 'package:hiddify/features/route_rules/overview/rule_page.dart';
-import 'package:hiddify/features/settings/overview/sections/advanced_page.dart';
-import 'package:hiddify/features/settings/overview/sections/chain_options_page.dart';
 import 'package:hiddify/features/settings/overview/sections/dns_options_page.dart';
 import 'package:hiddify/features/settings/overview/sections/general_page.dart';
 import 'package:hiddify/features/settings/overview/sections/inbound_options_page.dart';
 import 'package:hiddify/features/settings/overview/sections/auto_select_page.dart';
 import 'package:hiddify/features/settings/overview/sections/routing_options_page.dart';
-import 'package:hiddify/features/settings/overview/sections/tls_tricks_page.dart';
 import 'package:hiddify/features/settings/overview/settings_page.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,10 +118,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
           final uri = Uri.parse(url);
           final path = uri.path + (uri.hasQuery ? "?${uri.query}" : "");
           return path;
-        } else if (state.matchedLocation.contains('chain-options') &&
-            (ref.watch(hasAnyProfileProvider).value == false)) {
-          // Prevent showing chainOptions while hasAnyProfile == false
-          return '/settings';
         }
         return null;
       },
@@ -152,18 +141,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                       path: 'proxies',
                       pageBuilder: (_, state) =>
                           customTransition(TransitionType.fade, state.pageKey, const ProxiesOverviewPage()),
-                    ),
-                    GoRoute(
-                      name: 'leakTest',
-                      path: 'leak-test',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const LeakTestPage()),
-                    ),
-                    GoRoute(
-                      name: 'networkCheck',
-                      path: 'network-check',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const NetworkCheckPage()),
                     ),
                     // on a phone the home page's button opens it; wider, it is in the side menu
                     if (isMobileBreakpoint)
@@ -344,38 +321,6 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
                       path: 'inbound-options',
                       pageBuilder: (_, state) =>
                           customTransition(TransitionType.slide, state.pageKey, const InboundOptionsPage()),
-                    ),
-                    GoRoute(
-                      name: 'tlsTricks',
-                      path: 'tls-tricks',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const TlsTricksPage()),
-                    ),
-                    GoRoute(
-                      name: 'advanced',
-                      path: 'advanced',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const AdvancedPage()),
-                      routes: <GoRoute>[
-                        GoRoute(
-                          name: 'filternet',
-                          path: 'filternet',
-                          pageBuilder: (_, state) =>
-                              customTransition(TransitionType.slide, state.pageKey, const FilternetReportPage()),
-                        ),
-                      ],
-                    ),
-                    GoRoute(
-                      name: 'killSwitchOptions',
-                      path: 'kill-switch',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const KillSwitchPage()),
-                    ),
-                    GoRoute(
-                      name: 'chainOptions',
-                      path: 'chain-options',
-                      pageBuilder: (_, state) =>
-                          customTransition(TransitionType.slide, state.pageKey, const ChainOptionsPage()),
                     ),
                     if (isMobileBreakpoint) ...[
                       GoRoute(

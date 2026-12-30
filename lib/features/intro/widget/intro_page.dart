@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/locale_preferences.dart';
@@ -15,8 +12,6 @@ import 'package:hiddify/features/common/general_pref_tiles.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/settings/widget/preference_tile.dart';
 import 'package:hiddify/gen/assets.gen.dart';
-import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
-import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,15 +48,6 @@ class IntroPage extends HookConsumerWidget with PresLogger {
     await ref.read(ConfigOptions.directDnsAddress.notifier).reset();
   }
 
-  // for focus management
-  KeyEventResult _handleKeyEvent(KeyEvent event, String key) {
-    if (KeyboardConst.activate.contains(event.logicalKey) && event is KeyDownEvent) {
-      UriUtils.tryLaunch(Uri.parse(IntroConst.url[key]!));
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
@@ -73,26 +59,6 @@ class IntroPage extends HookConsumerWidget with PresLogger {
       autoSelectRegion(ref).then((value) => loggy.debug("Auto Region selection finished!"));
       locationInfoLoaded = true;
     }
-
-    // for focus management
-    final focusStates = <String, ValueNotifier<bool>>{
-      IntroConst.termsAndConditionsKey: useState<bool>(false),
-      IntroConst.privacyPolicyKey: useState<bool>(false),
-      IntroConst.githubKey: useState<bool>(false),
-      IntroConst.licenseKey: useState<bool>(false),
-    };
-    final focusNodes = <String, FocusNode>{
-      IntroConst.termsAndConditionsKey: useFocusNode(),
-      IntroConst.privacyPolicyKey: useFocusNode(),
-      IntroConst.githubKey: useFocusNode(),
-      IntroConst.licenseKey: useFocusNode(),
-    };
-    useEffect(() {
-      for (final entry in focusNodes.entries) {
-        entry.value.addListener(() => focusStates[entry.key]!.value = entry.value.hasPrimaryFocus);
-      }
-      return null;
-    }, []);
 
     return Scaffold(
       body: Center(
@@ -144,73 +110,6 @@ class IntroPage extends HookConsumerWidget with PresLogger {
                     },
                   ),
                   const Gap(24),
-                  Focus(
-                    focusNode: focusNodes[IntroConst.termsAndConditionsKey],
-                    onKeyEvent: (node, event) => _handleKeyEvent(event, IntroConst.termsAndConditionsKey),
-                    child: Text.rich(
-                      t.intro.termsAndPolicyCaution(
-                        tap: (text) => TextSpan(
-                          text: text,
-                          style: TextStyle(
-                            color: focusStates[IntroConst.termsAndConditionsKey]!.value ? Colors.green : Colors.blue,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () async {
-                              await UriUtils.tryLaunch(Uri.parse(Constants.termsAndConditionsUrl));
-                            },
-                        ),
-                      ),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  const Gap(8),
-                  Focus(
-                    focusNode: focusNodes[IntroConst.privacyPolicyKey],
-                    onKeyEvent: (node, event) => _handleKeyEvent(event, IntroConst.privacyPolicyKey),
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        await UriUtils.tryLaunch(Uri.parse(Constants.privacyPolicyUrl));
-                      },
-                      icon: const Icon(Icons.privacy_tip_outlined),
-                      label: Text(t.pages.about.privacyPolicy),
-                    ),
-                  ),
-                  const Gap(8),
-                  Focus(
-                    focusNode: focusNodes[IntroConst.githubKey],
-                    onKeyEvent: (node, event) => _handleKeyEvent(event, IntroConst.githubKey),
-                    child: Text.rich(
-                      t.intro.info(
-                        tap_source: (text) => TextSpan(
-                          text: text,
-                          style: TextStyle(
-                            color: focusStates[IntroConst.githubKey]!.value ? Colors.green : Colors.blue,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () async {
-                              await UriUtils.tryLaunch(Uri.parse(Constants.githubUrl));
-                            },
-                        ),
-                        tap_license: (text) => TextSpan(
-                          text: text,
-                          style: TextStyle(
-                            color: focusStates[IntroConst.githubKey]!.value ? Colors.green : Colors.blue,
-                          ),
-                          recognizer: TapGestureRecognizer()
-                            ..onTap = () async {
-                              await UriUtils.tryLaunch(Uri.parse(Constants.licenseUrl));
-                            },
-                        ),
-                      ),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                  // only for managing license node focus
-                  Focus(
-                    focusNode: focusNodes[IntroConst.licenseKey],
-                    onKeyEvent: (node, event) => _handleKeyEvent(event, IntroConst.licenseKey),
-                    child: const Gap(16),
-                  ),
                 ],
               ),
             ),
@@ -251,35 +150,8 @@ class IntroPage extends HookConsumerWidget with PresLogger {
       if (_regionChosenByUser) return;
       await _setRegion(ref, regionLocale.region);
       await ref.read(localePreferencesProvider.notifier).changeLocale(regionLocale.locale);
-      return;
     } catch (e) {
       loggy.warning('Could not get the local country code based on timezone', e);
-    }
-
-    try {
-      // in the core, as every download of the app
-      final response = await ref
-          .read(hiddifyCoreServiceProvider)
-          .fetchUrl(
-            'https://api.ip.sb/geoip/',
-            userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
-            timeout: const Duration(seconds: 4),
-          );
-
-      if (response.error == FetchUrlError.FETCH_URL_ERROR_NONE && response.statusCode == 200) {
-        final jsonData = jsonDecode(utf8.decode(response.body)) as Map<String, dynamic>;
-        final regionLocale = _getRegionLocale(jsonData['country_code']?.toString() ?? "");
-
-        loggy.debug('Region: ${regionLocale.region} Locale: ${regionLocale.locale}');
-        // the answer can come seconds later, after the user picked a region
-        if (_regionChosenByUser) return;
-        await _setRegion(ref, regionLocale.region);
-        await ref.read(localePreferencesProvider.notifier).changeLocale(regionLocale.locale);
-      } else {
-        loggy.warning('Request failed with status: ${response.statusCode}');
-      }
-    } catch (e) {
-      loggy.warning('Could not get the local country code from ip');
     }
   }
 

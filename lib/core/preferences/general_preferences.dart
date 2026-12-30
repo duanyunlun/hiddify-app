@@ -173,9 +173,8 @@ abstract class Preferences {
   /// Active official upstream sing-box core channel (`"stable"` or `"beta"`).
   static final coreChannel = PreferencesNotifier.create<String, String>("core_channel", "stable");
 
-  /// Whether a copy that updates itself (outside a store) looks for a new version on its own, once a
-  /// day after the start. A check from About runs either way.
-  static final autoCheckUpdates = PreferencesNotifier.create<bool, bool>("auto_check_updates", true);
+  /// Whether a copy that updates itself (outside a store) looks for a new version on its own.
+  static final autoCheckUpdates = PreferencesNotifier.create<bool, bool>("auto_check_updates", false);
 
   /// The dev build (version+build) that last joined the beta channel on its own, so that a dev
   /// build joins it once and the user can still leave it.

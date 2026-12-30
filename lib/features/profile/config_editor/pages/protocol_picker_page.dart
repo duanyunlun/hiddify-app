@@ -32,7 +32,6 @@ class ProtocolPickerPage extends HookConsumerWidget {
       for (final kind in ConfigItemKind.values)
         for (final type in (kind == ConfigItemKind.outbound ? data.schema.outbounds : data.schema.endpoints).keys)
           if (!hiddenProtocols.contains(type)) (kind: kind, type: type),
-      (kind: ConfigItemKind.endpoint, type: aetherType),
     ];
     final q = query.value.trim().toLowerCase();
     bool matches(PickedProtocol p) {

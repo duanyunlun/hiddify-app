@@ -35,8 +35,15 @@ void main() {
     return container;
   }
 
-  test('offers a newer release once a day by default', () async {
+  test('does not check automatically by default', () async {
     final container = await containerWith({});
+    final release = await container.read(appUpdateNotifierProvider.notifier).autoCheck();
+    expect(release, isNull);
+    expect(releases.asked, 0);
+  });
+
+  test('offers a newer release once a day when explicitly enabled', () async {
+    final container = await containerWith({'flutter.auto_check_updates': true});
     final release = await container.read(appUpdateNotifierProvider.notifier).autoCheck();
     expect(release?.version, '9.0.0');
     expect(releases.asked, 1);
@@ -50,13 +57,13 @@ void main() {
   });
 
   test('a beta is offered the release of its version', () async {
-    final container = await containerWith({}, version: '9.0.0', beta: 'b2');
+    final container = await containerWith({'flutter.auto_check_updates': true}, version: '9.0.0', beta: 'b2');
     expect((await container.read(appUpdateNotifierProvider.notifier).autoCheck())?.version, '9.0.0');
   });
 
   test('a beta the user ignored does not hide the release', () async {
     final container = await containerWith(
-      {'flutter.ignored_release_version': '9.0.0.b2'},
+      {'flutter.auto_check_updates': true, 'flutter.ignored_release_version': '9.0.0.b2'},
       version: '9.0.0',
       beta: 'b1',
     );
@@ -65,7 +72,7 @@ void main() {
 
   test('a day passes between checks, six hours on the beta channel', () async {
     final sevenHoursAgo = DateTime.now().subtract(const Duration(hours: 7)).millisecondsSinceEpoch;
-    final stored = {'flutter.last_update_check': sevenHoursAgo};
+    final stored = {'flutter.auto_check_updates': true, 'flutter.last_update_check': sevenHoursAgo};
     var container = await containerWith(stored);
     expect(await container.read(appUpdateNotifierProvider.notifier).autoCheck(), isNull);
     expect(releases.asked, 0);
@@ -78,7 +85,7 @@ void main() {
   });
 
   test('a check that failed is tried again', () async {
-    final container = await containerWith({});
+    final container = await containerWith({'flutter.auto_check_updates': true});
     final notifier = container.read(appUpdateNotifierProvider.notifier);
     releases.fails = true;
     expect(await notifier.autoCheck(), isNull);
@@ -87,7 +94,7 @@ void main() {
   });
 
   test('the release is not offered to itself', () async {
-    final container = await containerWith({}, version: '9.0.0');
+    final container = await containerWith({'flutter.auto_check_updates': true}, version: '9.0.0');
     expect(await container.read(appUpdateNotifierProvider.notifier).autoCheck(), isNull);
   });
 
