@@ -1,0 +1,422 @@
+name: Build All Platforms
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/official-singbox-ui
+      - main
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: write
+
+env:
+  CHANNEL: prod
+  IS_GITHUB_ACTIONS: 1
+
+jobs:
+  windows-x64:
+    name: windows-x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter and Windows core libraries
+        uses: ./.github/actions/setup-flutter
+        with:
+          platform: windows
+          install-deps: true
+          generated-code: false
+
+      - name: Ensure Inno Setup is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Verify downloaded Windows core binaries
+        shell: pwsh
+        run: |
+          $required = @(
+            "hiddify-core\bin\hiddify-core.dll",
+            "hiddify-core\bin\HiddifyCore.exe",
+            "hiddify-core\bin\HiddifyAdmin.exe",
+            "hiddify-core\bin\HiddifyCoreEngine.exe"
+          )
+          foreach ($f in $required) {
+            if (-not (Test-Path -LiteralPath $f)) {
+              throw "Missing required core binary: $f"
+            }
+          }
+          Get-ChildItem hiddify-core\bin | Format-Table Name, Length
+
+      - name: Stage bundled dual-core (Stable manifest + Beta core)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stableDir = "hiddify-core\bin\cores\stable"
+          $betaDir = "hiddify-core\bin\cores\beta"
+          New-Item -ItemType Directory -Path $stableDir, $betaDir -Force | Out-Null
+
+          $stableManifestUrl = "https://github.com/duanyunlun/hiddify-core/releases/download/core-stable/core-manifest.json"
+          $betaManifestUrl = "https://github.com/duanyunlun/hiddify-core/releases/download/core-beta/core-manifest.json"
+          Invoke-WebRequest -Uri $stableManifestUrl -OutFile "$stableDir\core-manifest.json"
+          Invoke-WebRequest -Uri $betaManifestUrl -OutFile "$betaDir\core-manifest.json"
+
+          $betaManifest = Get-Content -Raw "$betaDir\core-manifest.json" | ConvertFrom-Json
+          $winAsset = $betaManifest.assets.'windows-amd64'
+          if (-not $winAsset -or -not $winAsset.url) {
+            throw "Beta manifest missing assets.windows-amd64 entry"
+          }
+
+          $archivePath = "$env:RUNNER_TEMP\hiddify-beta-windows-amd64.tar.gz"
+          Invoke-WebRequest -Uri $winAsset.url -OutFile $archivePath
+          $actualSha = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLower()
+          $expectedSha = $winAsset.sha256.ToLower()
+          if ($expectedSha -and $actualSha -ne $expectedSha) {
+            throw "Beta archive SHA-256 mismatch: expected $expectedSha, got $actualSha"
+          }
+
+          & C:\Windows\System32\tar.exe -xzf $archivePath -C $betaDir
+          if ($LASTEXITCODE -ne 0) {
+            throw "tar.exe failed to extract beta core archive (exit code $LASTEXITCODE)"
+          }
+          Remove-Item -LiteralPath $archivePath -Force
+
+          $required = @(
+            "$stableDir\core-manifest.json",
+            "$betaDir\core-manifest.json",
+            "$betaDir\hiddify-core.dll",
+            "$betaDir\HiddifyCore.exe",
+            "$betaDir\HiddifyAdmin.exe",
+            "$betaDir\HiddifyCoreEngine.exe"
+          )
+          foreach ($f in $required) {
+            if (-not (Test-Path -LiteralPath $f)) {
+              throw "Missing staged dual-core file: $f"
+            }
+          }
+          Write-Host "Staged bundled dual-core (stable manifest + beta $($betaManifest.singbox_version))"
+          Get-ChildItem -Recurse hiddify-core\bin\cores | Format-Table FullName, Length
+
+      - name: Build unsigned Windows portable zip
+        run: make windows-zip-release
+
+      - name: Build unsigned Windows setup exe
+        run: make windows-exe-release
+
+      - name: Collect Windows packages and compute SHA-256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          New-Item -ItemType Directory -Path out -Force | Out-Null
+
+          $zip = Get-ChildItem -Path dist -Recurse -Filter "*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "No portable zip found under dist/" }
+          $zipDest = "out\Hiddify-Windows-Portable-x64.zip"
+          Copy-Item -LiteralPath $zip.FullName -Destination $zipDest -Force
+
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zipDest).Path)
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }
+            $expectedEntries = @(
+              "Hiddify/app/HiddifyCoreEngine.exe",
+              "Hiddify/app/hiddify-core.dll",
+              "Hiddify/app/cores/stable/core-manifest.json",
+              "Hiddify/app/cores/beta/HiddifyCoreEngine.exe",
+              "Hiddify/app/cores/beta/hiddify-core.dll",
+              "Hiddify/app/cores/beta/core-manifest.json"
+            )
+            foreach ($entry in $expectedEntries) {
+              if ($entries -notcontains $entry) {
+                throw "Missing required zip entry: $entry"
+              }
+            }
+            Write-Host "Verified dual-core entries inside $zipDest"
+          } finally {
+            $archive.Dispose()
+          }
+
+          $exe = Get-ChildItem -Path dist -Recurse -Filter "*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "No setup exe found under dist/" }
+          $exeDest = "out\Hiddify-Windows-Setup-x64.exe"
+          Copy-Item -LiteralPath $exe.FullName -Destination $exeDest -Force
+
+          foreach ($name in @("Hiddify-Windows-Portable-x64.zip", "Hiddify-Windows-Setup-x64.exe")) {
+            $path = "out\$name"
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()
+            "$hash  $name" | Out-File -FilePath "$path.sha256" -Encoding ascii -NoNewline
+            Write-Host "Packaged $path (SHA-256: $hash)"
+          }
+          Get-ChildItem out | Format-Table Name, Length
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: out/*
+          retention-days: 14
+          overwrite: true
+
+  linux-x64:
+    name: linux-x64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux packaging dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y
+          sudo apt-get install -y $(grep -vE '^\s*#|^\s*$' linux_deps.list)
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+
+      - name: Set up Flutter and Linux core libraries
+        uses: ./.github/actions/setup-flutter
+        with:
+          platform: linux
+          install-deps: false
+          generated-code: false
+
+      - name: Activate fastforge
+        run: |
+          set -euo pipefail
+          dart pub global activate fastforge
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Verify downloaded Linux core binaries
+        run: |
+          set -euo pipefail
+          test -f hiddify-core/bin/HiddifyCli
+          test -f hiddify-core/bin/lib/hiddify-core.so
+          ls -lh hiddify-core/bin hiddify-core/bin/lib
+
+      - name: Stage bundled dual-core (Stable manifest + Beta core)
+        run: |
+          set -euo pipefail
+          stable_dir="hiddify-core/bin/cores/stable"
+          beta_dir="hiddify-core/bin/cores/beta"
+          mkdir -p "$stable_dir" "$beta_dir"
+
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+            -o "$stable_dir/core-manifest.json" \
+            "https://github.com/duanyunlun/hiddify-core/releases/download/core-stable/core-manifest.json"
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+            -o "$beta_dir/core-manifest.json" \
+            "https://github.com/duanyunlun/hiddify-core/releases/download/core-beta/core-manifest.json"
+
+          read -r beta_url beta_sha beta_ver < <(python3 -c '
+          import json
+          m = json.load(open("hiddify-core/bin/cores/beta/core-manifest.json"))
+          a = m["assets"]["linux-amd64"]
+          print(a["url"], a.get("sha256", "").lower(), m.get("singbox_version", ""))
+          ')
+          test -n "$beta_url"
+
+          archive="${RUNNER_TEMP}/hiddify-beta-linux-amd64.tar.gz"
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$archive" "$beta_url"
+          if [ -n "$beta_sha" ]; then
+            echo "$beta_sha  $archive" | sha256sum -c -
+          fi
+          tar -xzf "$archive" -C "$beta_dir"
+          rm -f "$archive"
+          chmod +x "$beta_dir/HiddifyCli"
+
+          test -f "$stable_dir/core-manifest.json"
+          test -f "$beta_dir/core-manifest.json"
+          test -f "$beta_dir/HiddifyCli"
+          test -f "$beta_dir/lib/hiddify-core.so"
+          echo "Staged bundled Linux dual-core (stable manifest + beta ${beta_ver})"
+          find hiddify-core/bin/cores -type f -ls
+
+      - name: Build Linux deb package
+        run: make linux-deb-release
+
+      - name: Build Linux rpm package
+        run: make linux-rpm-release
+
+      - name: Build Linux AppImage package
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: make linux-appimage-release
+
+      - name: Collect Linux packages and compute SHA-256
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ls -R dist
+
+          deb="$(find dist -maxdepth 3 -name "*.deb" | head -n 1)"
+          rpm="$(find dist -maxdepth 3 -name "*.rpm" | head -n 1)"
+          appimage="$(find dist -maxdepth 3 -name "*.AppImage" ! -name "*.zsync" | head -n 1)"
+          test -n "$deb" && test -n "$rpm" && test -n "$appimage"
+
+          cp "$deb" out/Hiddify-Debian-x64.deb
+          cp "$rpm" out/Hiddify-rpm-x64.rpm
+          cp "$appimage" out/Hiddify-Linux-x64.AppImage
+
+          echo "Verifying dual-core entries inside Hiddify-Debian-x64.deb..."
+          deb_list="$(dpkg-deb -c out/Hiddify-Debian-x64.deb)"
+          echo "$deb_list" | grep -q 'cores/stable/core-manifest\.json'
+          echo "$deb_list" | grep -q 'cores/beta/core-manifest\.json'
+          echo "$deb_list" | grep -q 'cores/beta/HiddifyCli'
+          echo "$deb_list" | grep -q 'cores/beta/lib/hiddify-core\.so'
+
+          for name in Hiddify-Debian-x64.deb Hiddify-rpm-x64.rpm Hiddify-Linux-x64.AppImage; do
+            hash="$(sha256sum "out/$name" | awk '{print $1}')"
+            printf '%s  %s' "$hash" "$name" > "out/$name.sha256"
+            echo "Packaged out/$name (SHA-256: $hash)"
+          done
+          ls -lh out/
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-x64
+          path: out/*
+          retention-days: 14
+          overwrite: true
+
+  android-apk:
+    name: android-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+
+      - name: Set up Flutter and Android core library
+        uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+          install-deps: true
+          generated-code: false
+
+      - name: Verify downloaded Android core library
+        run: |
+          set -euo pipefail
+          test -f android/app/libs/hiddify-core.aar
+          ls -lh android/app/libs/
+
+      - name: Resolve Maven Central through Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Build Android APKs
+        run: |
+          set -o pipefail
+          for wait in 90 180 0; do
+            if make android-apk-release 2>&1 | tee build.log; then exit 0; fi
+            if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
+              exit 1
+            fi
+            echo "::warning::a download failed; building again in ${wait}s"
+            sleep "$wait"
+          done
+
+      - name: Collect Android APKs and compute SHA-256
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          apk=build/app/outputs/flutter-apk
+          ls -lh "$apk"
+          cp $apk/*arm64-v8a*.apk out/Hiddify-Android-arm64.apk
+          cp $apk/*armeabi-v7a*.apk out/Hiddify-Android-arm7.apk
+          cp $apk/*x86_64*.apk out/Hiddify-Android-x86_64.apk
+          cp $apk/app-release.apk out/Hiddify-Android-universal.apk
+
+          for name in Hiddify-Android-arm64.apk Hiddify-Android-arm7.apk Hiddify-Android-x86_64.apk Hiddify-Android-universal.apk; do
+            test -s "out/$name"
+            hash="$(sha256sum "out/$name" | awk '{print $1}')"
+            printf '%s  %s' "$hash" "$name" > "out/$name.sha256"
+            echo "Packaged out/$name (SHA-256: $hash)"
+          done
+          ls -lh out/
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android-apk
+          path: out/*
+          retention-days: 14
+          overwrite: true
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [windows-x64, linux-x64, android-apk]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: out
+          merge-multiple: true
+
+      - name: Generate combined SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum \
+            Hiddify-Windows-Portable-x64.zip \
+            Hiddify-Windows-Setup-x64.exe \
+            Hiddify-Linux-x64.AppImage \
+            Hiddify-Debian-x64.deb \
+            Hiddify-rpm-x64.rpm \
+            Hiddify-Android-arm64.apk \
+            Hiddify-Android-arm7.apk \
+            Hiddify-Android-x86_64.apk \
+            Hiddify-Android-universal.apk \
+            > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish unified v0.1.0-singbox release
+        run: |
+          set -euo pipefail
+          TAG="v0.1.0-singbox"
+          NOTES="All-platform release built around official upstream sing-box (Stable v1.14.12 + Beta v1.15.0-beta.7) with fixed URLTest group expansion, privacy/outbound cleanup, and dead-RPC UI removal. Windows and Linux include bundled dual cores with one-click switching; Android ships debug-signed APKs (arm64, arm7, x86_64, universal). Default region: cn, blacklist mode, desktop system-proxy / mobile TUN, Quick Rules, Rule Market (MetaCubeX / SagerNet). macOS skipped (requires Apple signing + Swift tunnel build)."
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" out/* --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "${TAG}" --title "Hiddify Official sing-box All-Platform Release" --notes "${NOTES}" --latest --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "${TAG}" out/* --target "${GITHUB_SHA}" --title "Hiddify Official sing-box All-Platform Release" --notes "${NOTES}" --latest --repo "${GITHUB_REPOSITORY}"
+          fi
+
+      - name: Update legacy v0.1.0-singbox-portable release
+        run: |
+          set -euo pipefail
+          TAG="v0.1.0-singbox-portable"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" out/Hiddify-Windows-Portable-x64.zip out/Hiddify-Windows-Portable-x64.zip.sha256 --clobber --repo "${GITHUB_REPOSITORY}"
+          fi

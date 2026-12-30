@@ -122,6 +122,14 @@ install(
   COMPONENT Runtime
 )
 
+# Bundled dual-core channels (e.g. cores/beta/* and cores/*/core-manifest.json) when staged by CI.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../hiddify-core/bin/cores")
+  install(DIRECTORY "../hiddify-core/bin/cores"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}"
+    USE_SOURCE_PERMISSIONS
+    COMPONENT Runtime)
+endif()
+
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
   COMPONENT Runtime)
 

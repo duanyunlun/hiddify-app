@@ -32,7 +32,7 @@ case "$machine" in
         ;;
 esac
 # AppImageUpdate and AppImage managers read it from the image: the newest full GitHub release.
-update_info="gh-releases-zsync|hiddify|hiddify-app|latest|Hiddify-Linux-$release_arch.AppImage.zsync"
+update_info="gh-releases-zsync|duanyunlun|hiddify-app|latest|Hiddify-Linux-$release_arch.AppImage.zsync"
 
 # Hiddify.AppImage is this script's own output from an earlier run of the same version.
 shopt -s nullglob
@@ -69,8 +69,8 @@ StartupWMClass=app.hiddify.com\\
 X-AppImage-Name=Hiddify\\
 X-AppImage-Version=${version%%+*}\\
 X-AppImage-Arch=$machine\\
-X-AppImage-Homepage=https://github.com/hiddify/hiddify-app\\
-X-AppImage-UpdateURL=https://github.com/hiddify/hiddify-app
+X-AppImage-Homepage=https://github.com/duanyunlun/hiddify-app\\
+X-AppImage-UpdateURL=https://github.com/duanyunlun/hiddify-app
 " "$desktop" > "$stage/hiddify.desktop"
 mv -f -- "$stage/hiddify.desktop" "$desktop"
 # The host's libstdc++, for Arch Linux compatibility.
