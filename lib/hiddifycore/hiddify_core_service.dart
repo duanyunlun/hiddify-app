@@ -1468,9 +1468,17 @@ class HiddifyCoreService with InfraLogger {
     });
   }
 
-  /// The version and the commit of the app's own core (the same build runs the connection).
+  /// The version and commit of the active proxy engine when running, else the app's own core.
   TaskEither<String, CoreVersionResponse> getCoreVersion() {
     return TaskEither(() async {
+      final engine = core.activeEngineClient;
+      if (engine != null) {
+        try {
+          return right(await engine.getCoreVersion(Empty()));
+        } catch (e) {
+          loggy.warning("failed to get running engine version, falling back to front core: $e");
+        }
+      }
       try {
         return right(await _onFront((c) => c.getCoreVersion(Empty())));
       } catch (e) {

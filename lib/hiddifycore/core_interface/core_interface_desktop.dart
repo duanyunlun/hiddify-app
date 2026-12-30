@@ -215,6 +215,9 @@ class CoreInterfaceDesktop extends CoreInterface with InfraLogger {
   /// The engine's client while its process runs, else null.
   CoreClient? get engineClient => _engine == null ? null : _engineClient;
 
+  @override
+  CoreClient? get activeEngineClient => engineClient;
+
   /// Whether an engine runs, or is being started or stopped: [stopEngine] then has one to end.
   bool get engineActive => _engine != null || _engineChanges > 0;
 

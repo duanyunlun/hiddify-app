@@ -86,11 +86,11 @@ class CoreProcess {
   /// When [workingDir] is given, a downloaded core in `<workingDir>/cores/<channel>/` is preferred.
   static String? executablePath({String? workingDir}) {
     if (Platform.environment.containsKey('FLUTTER_TEST')) return null;
+    final directory = p.dirname(Platform.resolvedExecutable);
     if (workingDir != null) {
-      final override = CoreChannelPaths.resolveEngineExecutable(workingDir);
+      final override = CoreChannelPaths.resolveEngineExecutable(workingDir, appDir: directory);
       if (override != null) return override;
     }
-    final directory = p.dirname(Platform.resolvedExecutable);
     final String path;
     if (PlatformUtils.isWindows) {
       path = p.join(directory, 'HiddifyCoreEngine.exe');

@@ -281,6 +281,9 @@ class CoreInterface {
     return true;
   }
 
+  /// The running proxy engine's client when separate from [fgClient], or null otherwise.
+  CoreClient? get activeEngineClient => null;
+
   bool isInitialized() {
     try {
       final _ = bgClient; // Check whether the late client field has been initialized.

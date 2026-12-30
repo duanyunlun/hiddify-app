@@ -106,13 +106,16 @@ class CoreInterfaceDesktopTun extends CoreInterfaceDesktop {
   @override
   Stream<void> get clientChanges => _clientChanges.stream;
 
+  @override
+  CoreClient? get activeEngineClient => _usingAdminBg ? bgClient : engineClient;
+
   String get _cliPath {
+    final dir = p.dirname(Platform.resolvedExecutable);
     final workDir = _workingDirectory?.path;
     if (workDir != null) {
-      final override = CoreChannelPaths.resolveCliExecutable(workDir);
+      final override = CoreChannelPaths.resolveCliExecutable(workDir, appDir: dir);
       if (override != null) return override;
     }
-    final dir = p.dirname(Platform.resolvedExecutable);
     if (!PlatformUtils.isWindows) return p.join(dir, 'HiddifyCli');
     // Windows' console launcher is HiddifyCore.exe; cores before it shipped HiddifyCli.exe.
     final cli = p.join(dir, 'HiddifyCore.exe');

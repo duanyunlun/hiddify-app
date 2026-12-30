@@ -1,5 +1,6 @@
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/model/environment.dart';
+import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/uri_utils.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 /// The version and commit of the core the app runs, as the core reports them; null when the core
 /// could not be asked (an older core has no GetCoreVersion).
 final coreVersionProvider = FutureProvider.autoDispose<CoreVersionResponse?>((ref) async {
+  ref.watch(serviceRunningProvider);
   final result = await ref.read(hiddifyCoreServiceProvider).getCoreVersion().run();
   return result.toNullable();
 });

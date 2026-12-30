@@ -107,6 +107,13 @@ COMPONENT Runtime RENAME HiddifyAdmin.exe)
 install(FILES "../hiddify-core/bin/HiddifyCoreEngine.exe" DESTINATION "${CMAKE_INSTALL_PREFIX}"
 COMPONENT Runtime OPTIONAL)
 
+# Bundled dual-core channels (e.g. cores/beta/* and cores/*/core-manifest.json) when staged by CI.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../hiddify-core/bin/cores")
+  install(DIRECTORY "../hiddify-core/bin/cores"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}"
+    COMPONENT Runtime)
+endif()
+
 # The Visual C++ runtime (msvcp140.dll, vcruntime140*.dll) of the compiler that built the app, next to
 # Hiddify.exe, so it runs where the redistributable is missing or older. It must come from this
 # toolset: code built with MSVC 14.40 or later needs msvcp140.dll 14.40 or later (an older one crashes

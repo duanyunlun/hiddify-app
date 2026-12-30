@@ -82,6 +82,133 @@ void main() {
       expect(CoreChannelPaths.resolveEngineExecutable(temp.path, isWindows: true, isLinux: false), winEngine.path);
       expect(CoreChannelPaths.resolveCliExecutable(temp.path, isWindows: true, isLinux: false), winCli.path);
     });
+
+    test('resolves bundled dual cores and lets downloaded override take precedence', () {
+      final workDir = Directory(p.join(temp.path, 'work'))..createSync(recursive: true);
+      final appDir = Directory(p.join(temp.path, 'app'))..createSync(recursive: true);
+
+      // Bundled root stable + bundled cores/beta
+      final rootStableEngine = File(p.join(appDir.path, 'HiddifyCoreEngine.exe'))..writeAsStringSync('stable-bundled');
+      final rootStableCli = File(p.join(appDir.path, 'HiddifyCore.exe'))..writeAsStringSync('stable-cli');
+      final betaBundledDir = CoreChannelPaths.bundledChannelDir(appDir.path, 'beta')..createSync(recursive: true);
+      final betaBundledEngine = File(p.join(betaBundledDir.path, 'HiddifyCoreEngine.exe'))
+        ..writeAsStringSync('beta-bundled');
+      final betaBundledCli = File(p.join(betaBundledDir.path, 'HiddifyCore.exe'))..writeAsStringSync('beta-cli');
+
+      expect(
+        CoreChannelPaths.resolveEngineExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'stable',
+          isWindows: true,
+          isLinux: false,
+        ),
+        rootStableEngine.path,
+      );
+      expect(
+        CoreChannelPaths.resolveCliExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'stable',
+          isWindows: true,
+          isLinux: false,
+        ),
+        rootStableCli.path,
+      );
+      expect(
+        CoreChannelPaths.resolveEngineExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        betaBundledEngine.path,
+      );
+      expect(
+        CoreChannelPaths.resolveCliExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        betaBundledCli.path,
+      );
+      expect(
+        CoreChannelPaths.hasLocalCore(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'stable',
+          isWindows: true,
+          isLinux: false,
+        ),
+        isTrue,
+      );
+      expect(
+        CoreChannelPaths.hasLocalCore(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        isTrue,
+      );
+      expect(
+        CoreChannelPaths.hasDownloadedOverride(workDir.path, channel: 'beta', isWindows: true, isLinux: false),
+        isFalse,
+      );
+
+      // Downloaded beta overrides bundled beta
+      final betaDownloadedDir = CoreChannelPaths.channelDir(workDir.path, 'beta')..createSync(recursive: true);
+      final betaDownloadedEngine = File(p.join(betaDownloadedDir.path, 'HiddifyCoreEngine.exe'))
+        ..writeAsStringSync('beta-downloaded');
+      final betaDownloadedCli = File(p.join(betaDownloadedDir.path, 'HiddifyCore.exe'))
+        ..writeAsStringSync('beta-downloaded-cli');
+
+      expect(
+        CoreChannelPaths.hasDownloadedOverride(workDir.path, channel: 'beta', isWindows: true, isLinux: false),
+        isTrue,
+      );
+      expect(
+        CoreChannelPaths.resolveEngineExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        betaDownloadedEngine.path,
+      );
+      expect(
+        CoreChannelPaths.resolveCliExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        betaDownloadedCli.path,
+      );
+
+      // Removing downloaded override falls back cleanly to bundled beta
+      betaDownloadedDir.deleteSync(recursive: true);
+      expect(
+        CoreChannelPaths.hasDownloadedOverride(workDir.path, channel: 'beta', isWindows: true, isLinux: false),
+        isFalse,
+      );
+      expect(
+        CoreChannelPaths.resolveEngineExecutable(
+          workDir.path,
+          appDir: appDir.path,
+          channel: 'beta',
+          isWindows: true,
+          isLinux: false,
+        ),
+        betaBundledEngine.path,
+      );
+    });
   });
 
   group('CoreVersionComparison', () {

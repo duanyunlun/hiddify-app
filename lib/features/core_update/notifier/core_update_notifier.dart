@@ -18,11 +18,14 @@ import 'package:hiddify/utils/platform_utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-class CoreUpdateState {
-  const CoreUpdateState({
+class ChannelSlotState {
+  const ChannelSlotState({
     required this.channel,
-    this.installedManifest,
+    this.downloadedManifest,
+    this.bundledManifest,
     this.remoteManifest,
+    this.hasLocalBinary = false,
+    this.hasDownloadedOverride = false,
     this.checking = false,
     this.downloading = false,
     this.progress,
@@ -32,8 +35,11 @@ class CoreUpdateState {
   });
 
   final CoreChannel channel;
-  final CoreManifest? installedManifest;
+  final CoreManifest? downloadedManifest;
+  final CoreManifest? bundledManifest;
   final CoreManifest? remoteManifest;
+  final bool hasLocalBinary;
+  final bool hasDownloadedOverride;
   final bool checking;
   final bool downloading;
   final double? progress;
@@ -41,12 +47,18 @@ class CoreUpdateState {
   final String? androidReleaseUrl;
   final String? androidReleaseTag;
 
-  CoreUpdateState copyWith({
-    CoreChannel? channel,
-    CoreManifest? installedManifest,
-    bool clearInstalled = false,
+  CoreManifest? get effectiveLocalManifest =>
+      hasDownloadedOverride ? (downloadedManifest ?? bundledManifest) : bundledManifest;
+
+  ChannelSlotState copyWith({
+    CoreManifest? downloadedManifest,
+    bool clearDownloadedManifest = false,
+    CoreManifest? bundledManifest,
+    bool clearBundledManifest = false,
     CoreManifest? remoteManifest,
     bool clearRemote = false,
+    bool? hasLocalBinary,
+    bool? hasDownloadedOverride,
     bool? checking,
     bool? downloading,
     double? progress,
@@ -56,16 +68,56 @@ class CoreUpdateState {
     String? androidReleaseUrl,
     String? androidReleaseTag,
     bool clearAndroidRelease = false,
-  }) => CoreUpdateState(
-    channel: channel ?? this.channel,
-    installedManifest: clearInstalled ? null : (installedManifest ?? this.installedManifest),
+  }) => ChannelSlotState(
+    channel: channel,
+    downloadedManifest: clearDownloadedManifest ? null : (downloadedManifest ?? this.downloadedManifest),
+    bundledManifest: clearBundledManifest ? null : (bundledManifest ?? this.bundledManifest),
     remoteManifest: clearRemote ? null : (remoteManifest ?? this.remoteManifest),
+    hasLocalBinary: hasLocalBinary ?? this.hasLocalBinary,
+    hasDownloadedOverride: hasDownloadedOverride ?? this.hasDownloadedOverride,
     checking: checking ?? this.checking,
     downloading: downloading ?? this.downloading,
     progress: clearProgress ? null : (progress ?? this.progress),
     error: clearError ? null : (error ?? this.error),
     androidReleaseUrl: clearAndroidRelease ? null : (androidReleaseUrl ?? this.androidReleaseUrl),
     androidReleaseTag: clearAndroidRelease ? null : (androidReleaseTag ?? this.androidReleaseTag),
+  );
+}
+
+class CoreUpdateState {
+  const CoreUpdateState({
+    required this.activeChannel,
+    required this.channels,
+    this.switching = false,
+    this.error,
+  });
+
+  final CoreChannel activeChannel;
+  final Map<CoreChannel, ChannelSlotState> channels;
+  final bool switching;
+  final String? error;
+
+  ChannelSlotState slot(CoreChannel ch) => channels[ch]!;
+
+  bool get isBusy => switching || channels.values.any((s) => s.downloading);
+
+  bool get isCheckingAny => channels.values.any((s) => s.checking);
+
+  CoreUpdateState copyWith({
+    CoreChannel? activeChannel,
+    Map<CoreChannel, ChannelSlotState>? channels,
+    bool? switching,
+    String? error,
+    bool clearError = false,
+  }) => CoreUpdateState(
+    activeChannel: activeChannel ?? this.activeChannel,
+    channels: channels ?? this.channels,
+    switching: switching ?? this.switching,
+    error: clearError ? null : (error ?? this.error),
+  );
+
+  CoreUpdateState updateSlot(CoreChannel channel, ChannelSlotState next) => copyWith(
+    channels: {...channels, channel: next},
   );
 }
 
@@ -76,21 +128,52 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
 
   @override
   CoreUpdateState build() {
-    final channel = CoreChannel.fromName(ref.read(Preferences.coreChannel));
-    final installed = _readInstalledManifest(channel);
-    return CoreUpdateState(channel: channel, installedManifest: installed);
+    final activeChannel = CoreChannel.fromName(ref.read(Preferences.coreChannel));
+    return CoreUpdateState(
+      activeChannel: activeChannel,
+      channels: {
+        CoreChannel.stable: _scanSlot(CoreChannel.stable),
+        CoreChannel.beta: _scanSlot(CoreChannel.beta),
+      },
+    );
   }
 
   String get _workingDir => ref.read(appDirectoriesProvider).requireValue.workingDir.path;
 
-  CoreManifest? _readInstalledManifest(CoreChannel channel) {
+  String get _appDir => CoreChannelPaths.defaultAppDir;
+
+  CoreManifest? _readManifestFile(File file) {
     try {
-      final f = CoreChannelPaths.manifestFile(_workingDir, channel.name);
-      if (!f.existsSync()) return null;
-      return CoreManifest.parse(f.readAsStringSync());
+      if (!file.existsSync()) return null;
+      return CoreManifest.parse(file.readAsStringSync());
     } catch (_) {
       return null;
     }
+  }
+
+  ChannelSlotState _scanSlot(CoreChannel channel, {ChannelSlotState? previous}) {
+    final downloadedManifest = _readManifestFile(CoreChannelPaths.manifestFile(_workingDir, channel.name));
+    final bundledManifest = _readManifestFile(CoreChannelPaths.bundledManifestFile(_appDir, channel.name));
+    final hasDownloadedOverride = CoreChannelPaths.hasDownloadedOverride(_workingDir, channel: channel.name);
+    final hasLocalBinary = CoreChannelPaths.hasLocalCore(_workingDir, appDir: _appDir, channel: channel.name);
+    return ChannelSlotState(
+      channel: channel,
+      downloadedManifest: downloadedManifest,
+      bundledManifest: bundledManifest,
+      remoteManifest: previous?.remoteManifest,
+      hasLocalBinary: hasLocalBinary,
+      hasDownloadedOverride: hasDownloadedOverride,
+      checking: previous?.checking ?? false,
+      downloading: previous?.downloading ?? false,
+      progress: previous?.progress,
+      error: previous?.error,
+      androidReleaseUrl: previous?.androidReleaseUrl,
+      androidReleaseTag: previous?.androidReleaseTag,
+    );
+  }
+
+  void _refreshSlot(CoreChannel channel) {
+    state = state.updateSlot(channel, _scanSlot(channel, previous: state.slot(channel)));
   }
 
   Future<String> _fetchText(String url) async {
@@ -111,34 +194,49 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
     throw HttpException('HTTP ${resp.statusCode} fetching $url');
   }
 
-  Future<void> checkUpdate({CoreChannel? channel}) async {
-    final target = channel ?? state.channel;
-    state = state.copyWith(
-      channel: target,
-      installedManifest: _readInstalledManifest(target),
-      checking: true,
-      clearError: true,
-      clearRemote: true,
-      clearAndroidRelease: true,
+  Future<void> checkAllUpdates() async {
+    state = state.copyWith(clearError: true);
+    await Future.wait([
+      checkUpdate(channel: CoreChannel.stable),
+      checkUpdate(channel: CoreChannel.beta),
+    ]);
+  }
+
+  Future<void> checkUpdate({required CoreChannel channel}) async {
+    final scanned = _scanSlot(channel, previous: state.slot(channel));
+    state = state.updateSlot(
+      channel,
+      scanned.copyWith(
+        checking: true,
+        clearError: true,
+        clearRemote: true,
+        clearAndroidRelease: true,
+      ),
     );
     try {
-      final raw = await _fetchText(target.manifestUrl);
+      final raw = await _fetchText(channel.manifestUrl);
       final manifest = CoreManifest.parse(raw);
       String? apkUrl;
       String? apkTag;
       if (PlatformUtils.isAndroid) {
-        final match = await _findMatchingAndroidApk(target);
+        final match = await _findMatchingAndroidApk(channel);
         apkUrl = match?.$1;
         apkTag = match?.$2;
       }
-      state = state.copyWith(
-        remoteManifest: manifest,
-        checking: false,
-        androidReleaseUrl: apkUrl,
-        androidReleaseTag: apkTag,
+      state = state.updateSlot(
+        channel,
+        state.slot(channel).copyWith(
+          remoteManifest: manifest,
+          checking: false,
+          androidReleaseUrl: apkUrl,
+          androidReleaseTag: apkTag,
+        ),
       );
     } catch (e) {
-      state = state.copyWith(checking: false, error: e.toString());
+      state = state.updateSlot(
+        channel,
+        state.slot(channel).copyWith(checking: false, error: e.toString()),
+      );
     }
   }
 
@@ -166,42 +264,63 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
     return null;
   }
 
-  /// Switches the active channel. On desktop, hot-swaps immediately if the channel is already
-  /// downloaded under `<workingDir>/cores/<channel>/`; otherwise checks the remote manifest.
-  Future<void> switchChannel(CoreChannel channel) async {
-    await ref.read(Preferences.coreChannel.notifier).update(channel.name);
-    await CoreChannelPaths.writeActiveChannel(_workingDir, channel.name);
-    final installed = _readInstalledManifest(channel);
-    state = state.copyWith(
-      channel: channel,
-      installedManifest: installed,
-      clearInstalled: installed == null,
-      clearRemote: true,
-      clearError: true,
-    );
-
-    if (PlatformUtils.isDesktop && CoreChannelPaths.resolveEngineExecutable(_workingDir, channel: channel.name) != null) {
-      await _hotRestartEngine();
+  /// Switches the active core channel. On desktop, hot-restarts the running engine unconditionally
+  /// whenever switching between locally available cores (bundled or downloaded).
+  Future<bool> activateChannel(CoreChannel channel) async {
+    if (state.isBusy || channel == state.activeChannel) return false;
+    if (PlatformUtils.isDesktop &&
+        !CoreChannelPaths.hasLocalCore(_workingDir, appDir: _appDir, channel: channel.name)) {
+      state = state.copyWith(error: 'Core binaries for ${channel.name} are not installed yet.');
+      return false;
     }
-    await checkUpdate(channel: channel);
+
+    state = state.copyWith(switching: true, clearError: true);
+    try {
+      await ref.read(Preferences.coreChannel.notifier).update(channel.name);
+      await CoreChannelPaths.writeActiveChannel(_workingDir, channel.name);
+      state = state.copyWith(activeChannel: channel);
+
+      if (PlatformUtils.isDesktop) {
+        await _hotRestartEngine();
+      } else {
+        await checkUpdate(channel: channel);
+      }
+
+      _refreshSlot(CoreChannel.stable);
+      _refreshSlot(CoreChannel.beta);
+      state = state.copyWith(switching: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(switching: false, error: e.toString());
+      return false;
+    }
   }
 
-  /// Downloads, verifies SHA-256, extracts, and atomically hot-swaps the desktop core binaries.
+  /// Downloads, verifies SHA-256, extracts, and atomically installs a channel's desktop binaries.
+  /// Only restarts the running engine if [manifest.channel] is the currently active channel.
   Future<void> installUpdate(CoreManifest manifest) async {
-    if (!PlatformUtils.isDesktop || state.downloading) return;
+    final channel = manifest.channel;
+    if (!PlatformUtils.isDesktop || state.isBusy) return;
     final asset = manifest.assetForCurrentPlatform();
     if (asset == null || asset.url.isEmpty) {
-      state = state.copyWith(error: 'No core archive available for this platform.');
+      state = state.updateSlot(
+        channel,
+        state.slot(channel).copyWith(error: 'No core archive available for this platform.'),
+      );
       return;
     }
 
     final workDir = _workingDir;
     final tempArchive = File(p.join(ref.read(appDirectoriesProvider).requireValue.tempDir.path, asset.filename));
-    final staging = CoreChannelPaths.stagingDir(workDir, manifest.channel.name);
-    final target = CoreChannelPaths.channelDir(workDir, manifest.channel.name);
-    final backup = CoreChannelPaths.backupDir(workDir, manifest.channel.name);
+    final staging = CoreChannelPaths.stagingDir(workDir, channel.name);
+    final target = CoreChannelPaths.channelDir(workDir, channel.name);
+    final backup = CoreChannelPaths.backupDir(workDir, channel.name);
+    final isActive = channel == state.activeChannel;
 
-    state = state.copyWith(downloading: true, progress: 0, clearError: true);
+    state = state.updateSlot(
+      channel,
+      state.slot(channel).copyWith(downloading: true, progress: 0, clearError: true),
+    );
     try {
       await tempArchive.parent.create(recursive: true);
       if (tempArchive.existsSync()) await tempArchive.delete();
@@ -215,7 +334,10 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
           userAgent: ua,
           onProgress: (received, total) {
             if (total > 0) {
-              state = state.copyWith(progress: received / total);
+              state = state.updateSlot(
+                channel,
+                state.slot(channel).copyWith(progress: received / total),
+              );
             }
           },
         );
@@ -231,7 +353,10 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
           options: Options(headers: {'User-Agent': ua}),
           onReceiveProgress: (received, total) {
             if (total > 0) {
-              state = state.copyWith(progress: received / total);
+              state = state.updateSlot(
+                channel,
+                state.slot(channel).copyWith(progress: received / total),
+              );
             }
           },
         );
@@ -266,16 +391,19 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
       await File(p.join(staging.path, 'core-manifest.json'))
           .writeAsString(const JsonEncoder.withIndent('  ').convert(manifest.toJson()), flush: true);
 
-      // Disconnect and stop engine so Windows unlocks hiddify-core.dll / HiddifyCoreEngine.exe.
-      final wasRunning = ref.read(serviceRunningProvider);
-      if (wasRunning) {
-        await ref.read(connectionRepositoryProvider).disconnect(byUser: false).run();
+      // Only stop the running engine if swapping the currently active channel.
+      var wasRunning = false;
+      if (isActive) {
+        wasRunning = ref.read(serviceRunningProvider);
+        if (wasRunning) {
+          await ref.read(connectionRepositoryProvider).disconnect(byUser: false).run();
+        }
+        final coreIface = ref.read(hiddifyCoreServiceProvider).core;
+        if (coreIface is CoreInterfaceDesktop) {
+          await coreIface.stopEngine();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
       }
-      final coreIface = ref.read(hiddifyCoreServiceProvider).core;
-      if (coreIface is CoreInterfaceDesktop) {
-        await coreIface.stopEngine();
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
 
       // Atomic directory swap.
       if (backup.existsSync()) await backup.delete(recursive: true);
@@ -287,22 +415,27 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
         } catch (_) {}
       }
 
-      await ref.read(Preferences.coreChannel.notifier).update(manifest.channel.name);
-      await CoreChannelPaths.writeActiveChannel(workDir, manifest.channel.name);
-      ref.invalidate(coreVersionProvider);
-
-      if (wasRunning) {
-        await ref.read(connectionNotifierProvider.notifier).mayConnect();
+      if (isActive) {
+        await CoreChannelPaths.writeActiveChannel(workDir, channel.name);
+        if (wasRunning) {
+          await ref.read(connectionNotifierProvider.notifier).mayConnect();
+        }
+        ref.invalidate(coreVersionProvider);
       }
 
-      state = state.copyWith(
-        channel: manifest.channel,
-        installedManifest: manifest,
-        downloading: false,
-        clearProgress: true,
+      state = state.updateSlot(
+        channel,
+        _scanSlot(channel, previous: state.slot(channel)).copyWith(
+          downloading: false,
+          clearProgress: true,
+          clearError: true,
+        ),
       );
     } catch (e) {
-      state = state.copyWith(downloading: false, clearProgress: true, error: e.toString());
+      state = state.updateSlot(
+        channel,
+        state.slot(channel).copyWith(downloading: false, clearProgress: true, error: e.toString()),
+      );
     } finally {
       if (tempArchive.existsSync()) {
         try {
@@ -312,27 +445,40 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
     }
   }
 
-  Future<void> revertToBundled() async {
-    if (!PlatformUtils.isDesktop || state.downloading) return;
-    final workDir = _workingDir;
-    final target = CoreChannelPaths.channelDir(workDir, state.channel.name);
-    final wasRunning = ref.read(serviceRunningProvider);
-    if (wasRunning) {
-      await ref.read(connectionRepositoryProvider).disconnect(byUser: false).run();
+  /// Removes a downloaded override for [channel], reverting it to its bundled binary.
+  Future<void> revertToBundled(CoreChannel channel) async {
+    if (!PlatformUtils.isDesktop || state.isBusy) return;
+    final target = CoreChannelPaths.channelDir(_workingDir, channel.name);
+    final isActive = channel == state.activeChannel;
+
+    var wasRunning = false;
+    if (isActive) {
+      wasRunning = ref.read(serviceRunningProvider);
+      if (wasRunning) {
+        await ref.read(connectionRepositoryProvider).disconnect(byUser: false).run();
+      }
+      final coreIface = ref.read(hiddifyCoreServiceProvider).core;
+      if (coreIface is CoreInterfaceDesktop) {
+        await coreIface.stopEngine();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     }
-    final coreIface = ref.read(hiddifyCoreServiceProvider).core;
-    if (coreIface is CoreInterfaceDesktop) {
-      await coreIface.stopEngine();
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+
     if (target.existsSync()) {
       await target.delete(recursive: true);
     }
-    ref.invalidate(coreVersionProvider);
-    if (wasRunning) {
-      await ref.read(connectionNotifierProvider.notifier).mayConnect();
+
+    if (isActive) {
+      if (wasRunning) {
+        await ref.read(connectionNotifierProvider.notifier).mayConnect();
+      }
+      ref.invalidate(coreVersionProvider);
     }
-    state = state.copyWith(clearInstalled: true, clearError: true);
+
+    state = state.updateSlot(
+      channel,
+      _scanSlot(channel, previous: state.slot(channel)).copyWith(clearError: true),
+    );
   }
 
   Future<void> _hotRestartEngine() async {
@@ -345,9 +491,9 @@ class CoreUpdateNotifier extends Notifier<CoreUpdateState> {
       await coreIface.stopEngine();
     }
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    ref.invalidate(coreVersionProvider);
     if (wasRunning) {
       await ref.read(connectionNotifierProvider.notifier).mayConnect();
     }
+    ref.invalidate(coreVersionProvider);
   }
 }
