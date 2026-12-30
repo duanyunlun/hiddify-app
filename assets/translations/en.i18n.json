@@ -1157,6 +1157,14 @@
         "appBasedRouting": {
           "title": "App-based routing",
           "hideSysApps": "Hide system apps",
+          "selectAll": "Select all",
+          "invertSelection": "Invert",
+          "deselectAll": "Deselect",
+          "emptyListTitle": "No apps found",
+          "emptyListMsg": "Grant the \"Get installed apps\" permission in system settings, then return here or tap Reload.",
+          "openAppSettings": "Open app settings",
+          "reloadList": "Reload",
+          "noMatchingApps": "No matching apps",
           "listTitle": {
             "bypass": "Bypassed apps",
             "proxy": "Proxied apps"

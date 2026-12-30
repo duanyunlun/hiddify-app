@@ -1156,6 +1156,14 @@
         "appBasedRouting": {
           "title": "分应用路由",
           "hideSysApps": "隐藏系统应用",
+          "selectAll": "全选",
+          "invertSelection": "反选",
+          "deselectAll": "取消选择",
+          "emptyListTitle": "未获取到应用列表",
+          "emptyListMsg": "部分安卓系统需要授予「获取应用列表」权限才能读取已安装应用，请前往应用权限设置开启后返回或点击重新加载。",
+          "openAppSettings": "前往应用权限设置",
+          "reloadList": "重新加载",
+          "noMatchingApps": "没有匹配的应用",
           "listTitle": {
             "bypass": "绕过的应用",
             "proxy": "代理的应用"

@@ -58,6 +58,24 @@ class AppList extends _$AppList with AppLogger {
     ref.read(autoSelectionIssueProvider.notifier).update(null);
   }
 
+  Future<void> selectAll(Iterable<String> pkgs) async {
+    final currentMode = mode;
+    if (currentMode == null) return;
+    await ref.read(appProxyDataSourceProvider).selectPkgs(pkgs: pkgs, mode: currentMode);
+  }
+
+  Future<void> invertSelection(Iterable<String> pkgs) async {
+    final currentMode = mode;
+    if (currentMode == null) return;
+    await ref.read(appProxyDataSourceProvider).invertPkgs(pkgs: pkgs, mode: currentMode);
+  }
+
+  Future<void> deselectAll(Iterable<String> pkgs) async {
+    final currentMode = mode;
+    if (currentMode == null) return;
+    await ref.read(appProxyDataSourceProvider).deselectPkgs(pkgs: pkgs, mode: currentMode);
+  }
+
   Future<bool> importClipboard() async {
     final t = ref.read(translationsProvider).requireValue;
     try {

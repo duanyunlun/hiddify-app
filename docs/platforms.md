@@ -45,7 +45,11 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 - Installed apps: what runs by itself (App-based routing, at launch and at every return to the app)
   asks for package names only (`installedPackageNames`). An app's label or icon is read from its
   package, and Android keeps every package opened for that mapped for a while: about 190 MB on an
-  emulator with only the system's apps. Only a page that shows the names uses `InstalledApps`.
+  emulator with only the system's apps. Only a page that shows the names uses `InstalledApps`. On
+  Chinese Android ROMs implementing `T/TAF 108-2022`, `com.android.permission.GET_INSTALLED_APPS` is
+  declared in `AndroidManifest.xml` and requested dynamically via
+  `request_installed_apps_permission` on `com.hiddify.app/platform`; when the list is still empty,
+  `AppListPage` and `PackageNamesPage` offer `open_app_settings` and refresh on resume.
 - Start: the method handler stores the paths, `MainActivity` asks for the VPN (and notification)
   permission, the foreground service starts, `BoxService` sets up the background core, and Dart
   then sends `Start` over gRPC.

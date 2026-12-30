@@ -6,6 +6,7 @@ import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,6 +15,8 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Base64
 import android.view.Display
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.hiddify.hiddify.Application.Companion.packageManager
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -32,21 +35,26 @@ import java.util.TimeZone
 
 
 class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware,
-    PluginRegistry.ActivityResultListener {
+    PluginRegistry.ActivityResultListener, PluginRegistry.RequestPermissionsResultListener {
     private var channel: MethodChannel? = null
     private var activity: Activity? = null
     // the call that opened the battery optimization dialog, answered by onActivityResult
     private var ignoreRequestResult: MethodChannel.Result? = null
+    // the call that requested GET_INSTALLED_APPS on Chinese ROMs, answered by onRequestPermissionsResult
+    private var installedAppsPermissionResult: MethodChannel.Result? = null
 
     companion object {
         const val channelName = "com.hiddify.app/platform"
 
         const val REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = 44
+        const val REQUEST_GET_INSTALLED_APPS = 45
+        const val PERM_GET_INSTALLED_APPS = "com.android.permission.GET_INSTALLED_APPS"
 
         enum class Trigger(val method: String) {
             IsIgnoringBatteryOptimizations("is_ignoring_battery_optimizations"),
             RequestIgnoreBatteryOptimizations("request_ignore_battery_optimizations"),
             InstalledPackageNames("installed_package_names"),
+            RequestInstalledAppsPermission("request_installed_apps_permission"),
             GetPackagesIcon("get_package_icon"),
             IsTelevision("is_television"),
             IsFoldable("is_foldable"),
@@ -80,6 +88,7 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         binding.addActivityResultListener(this)
+        binding.addRequestPermissionsResultListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
@@ -89,9 +98,12 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         activity = binding.activity
         binding.addActivityResultListener(this)
+        binding.addRequestPermissionsResultListener(this)
     }
 
     override fun onDetachedFromActivity() {
+        installedAppsPermissionResult?.success(false)
+        installedAppsPermissionResult = null
         activity = null
     }
 
@@ -99,6 +111,20 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
         if (requestCode == REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) {
             ignoreRequestResult?.success(resultCode == Activity.RESULT_OK)
             ignoreRequestResult = null
+            return true
+        }
+        return false
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ): Boolean {
+        if (requestCode == REQUEST_GET_INSTALLED_APPS) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            installedAppsPermissionResult?.success(granted)
+            installedAppsPermissionResult = null
             return true
         }
         return false
@@ -149,6 +175,53 @@ class PlatformSettingsHandler : FlutterPlugin, MethodChannel.MethodCallHandler, 
                             packageManager.getInstalledPackages(0)
                         }
                         packages.map { it.packageName }
+                    }
+                }
+            }
+
+            // Chinese Android ROMs (MIUI/HyperOS, MyOS, ColorOS, OriginOS, HarmonyOS, MagicOS)
+            // enforce com.android.permission.GET_INSTALLED_APPS as a runtime dangerous permission
+            // on top of QUERY_ALL_PACKAGES. On stock Android or non-runtime ROMs, succeed at once.
+            Trigger.RequestInstalledAppsPermission.method -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                    result.success(true)
+                    return
+                }
+                val context = activity ?: Application.application
+                val permissionInfo = runCatching {
+                    context.packageManager.getPermissionInfo(PERM_GET_INSTALLED_APPS, 0)
+                }.getOrNull()
+                val protection = permissionInfo?.let { info ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        info.protection
+                    } else {
+                        @Suppress("DEPRECATION")
+                        info.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE
+                    }
+                }
+                if (permissionInfo == null || protection != PermissionInfo.PROTECTION_DANGEROUS) {
+                    result.success(true)
+                    return
+                }
+                if (ContextCompat.checkSelfPermission(context, PERM_GET_INSTALLED_APPS) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    result.success(true)
+                    return
+                }
+                val currentActivity = activity ?: return result.success(false)
+                currentActivity.runOnUiThread {
+                    installedAppsPermissionResult?.success(false)
+                    installedAppsPermissionResult = result
+                    try {
+                        ActivityCompat.requestPermissions(
+                            currentActivity,
+                            arrayOf(PERM_GET_INSTALLED_APPS),
+                            REQUEST_GET_INSTALLED_APPS,
+                        )
+                    } catch (_: Exception) {
+                        installedAppsPermissionResult = null
+                        result.success(false)
                     }
                 }
             }

@@ -28,6 +28,9 @@ abstract interface class AppProxyDataSource {
   Future<void> matchAutoPatterns({required Set<String> phonePkgs});
   Future<void> clearAutoSelected({required AppProxyMode mode});
   Future<void> revertForceDeselection({required AppProxyMode mode});
+  Future<void> selectPkgs({required Iterable<String> pkgs, required AppProxyMode mode});
+  Future<void> deselectPkgs({required Iterable<String> pkgs, required AppProxyMode mode});
+  Future<void> invertPkgs({required Iterable<String> pkgs, required AppProxyMode mode});
   Future<int> clearAll({required AppProxyMode mode});
 }
 
@@ -268,6 +271,117 @@ class AppProxyDao extends DatabaseAccessor<Db> with _$AppProxyDaoMixin, InfraLog
       );
       // romve extra items
       await (delete(appProxyEntries)..where((tbl) => tbl.mode.equalsValue(mode) & tbl.flags.equals(0))).go();
+    });
+  }
+
+  static const _deleteChunkSize = 400;
+
+  @override
+  Future<void> selectPkgs({required Iterable<String> pkgs, required AppProxyMode mode}) {
+    final pkgSet = pkgs.toSet();
+    if (pkgSet.isEmpty) return Future.value();
+    return transaction(() async {
+      final rows = await (select(appProxyEntries)..where((tbl) => tbl.mode.equalsValue(mode))).get();
+      final existing = {for (final e in rows) e.pkgName: e};
+      final toUpsert = <AppProxyEntriesCompanion>[
+        for (final pkg in pkgSet)
+          AppProxyEntriesCompanion.insert(
+            mode: mode,
+            pkgName: pkg,
+            flags: Value(PkgFlag.userSelection.add(existing[pkg]?.flags ?? 0)),
+          ),
+      ];
+      await db.batch((b) {
+        b.insertAll(db.appProxyEntries, toUpsert, mode: InsertMode.insertOrReplace);
+      });
+    });
+  }
+
+  @override
+  Future<void> deselectPkgs({required Iterable<String> pkgs, required AppProxyMode mode}) {
+    final pkgSet = pkgs.toSet();
+    if (pkgSet.isEmpty) return Future.value();
+    return transaction(() async {
+      final rows = await (select(appProxyEntries)..where((tbl) => tbl.mode.equalsValue(mode))).get();
+      final existing = {for (final e in rows) e.pkgName: e};
+      final toUpsert = <AppProxyEntriesCompanion>[];
+      final toDelete = <String>[];
+      for (final pkg in pkgSet) {
+        final entry = existing[pkg];
+        if (entry == null) continue;
+        if (PkgFlag.autoSelection.check(entry.flags)) {
+          toUpsert.add(
+            AppProxyEntriesCompanion.insert(
+              mode: mode,
+              pkgName: pkg,
+              flags: Value(PkgFlag.forceDeselection.add(entry.flags)),
+            ),
+          );
+        } else {
+          toDelete.add(pkg);
+        }
+      }
+      if (toUpsert.isEmpty && toDelete.isEmpty) return;
+      await _applyBatchChanges(mode: mode, toUpsert: toUpsert, toDelete: toDelete);
+    });
+  }
+
+  @override
+  Future<void> invertPkgs({required Iterable<String> pkgs, required AppProxyMode mode}) {
+    final pkgSet = pkgs.toSet();
+    if (pkgSet.isEmpty) return Future.value();
+    return transaction(() async {
+      final rows = await (select(appProxyEntries)..where((tbl) => tbl.mode.equalsValue(mode))).get();
+      final existing = {for (final e in rows) e.pkgName: e};
+      final toUpsert = <AppProxyEntriesCompanion>[];
+      final toDelete = <String>[];
+      for (final pkg in pkgSet) {
+        final entry = existing[pkg];
+        final isActive = entry != null && !PkgFlag.forceDeselection.check(entry.flags);
+        if (isActive) {
+          if (PkgFlag.autoSelection.check(entry.flags)) {
+            toUpsert.add(
+              AppProxyEntriesCompanion.insert(
+                mode: mode,
+                pkgName: pkg,
+                flags: Value(PkgFlag.forceDeselection.add(entry.flags)),
+              ),
+            );
+          } else {
+            toDelete.add(pkg);
+          }
+        } else {
+          toUpsert.add(
+            AppProxyEntriesCompanion.insert(
+              mode: mode,
+              pkgName: pkg,
+              flags: Value(PkgFlag.userSelection.add(entry?.flags ?? 0)),
+            ),
+          );
+        }
+      }
+      if (toUpsert.isEmpty && toDelete.isEmpty) return;
+      await _applyBatchChanges(mode: mode, toUpsert: toUpsert, toDelete: toDelete);
+    });
+  }
+
+  Future<void> _applyBatchChanges({
+    required AppProxyMode mode,
+    required List<AppProxyEntriesCompanion> toUpsert,
+    required List<String> toDelete,
+  }) {
+    return db.batch((b) {
+      if (toUpsert.isNotEmpty) {
+        b.insertAll(db.appProxyEntries, toUpsert, mode: InsertMode.insertOrReplace);
+      }
+      for (var i = 0; i < toDelete.length; i += _deleteChunkSize) {
+        final end = i + _deleteChunkSize < toDelete.length ? i + _deleteChunkSize : toDelete.length;
+        final chunk = toDelete.sublist(i, end);
+        b.deleteWhere(
+          db.appProxyEntries,
+          (tbl) => tbl.mode.equalsValue(mode) & tbl.pkgName.isIn(chunk),
+        );
+      }
     });
   }
 

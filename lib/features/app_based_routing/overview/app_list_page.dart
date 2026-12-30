@@ -10,6 +10,7 @@ import 'package:hiddify/features/app_based_routing/data/installed_apps_list.dart
 import 'package:hiddify/features/app_based_routing/data/selected_data_provider.dart';
 import 'package:hiddify/features/app_based_routing/model/app_package_info.dart';
 import 'package:hiddify/features/app_based_routing/model/pkg_flag.dart';
+import 'package:hiddify/features/app_based_routing/overview/app_based_routing_notifier.dart';
 import 'package:hiddify/features/app_based_routing/overview/app_list_notifier.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -44,21 +45,39 @@ class AppListPage extends HookConsumerWidget with PresLogger {
     final isSearching = useState(false);
     final searchQuery = useState("");
     final sortListener = useState(false);
+    final reloadTick = useState(0);
 
-    final asyncApps = useFuture(useMemoized(() => installedApps(hideSystem: false)));
-    final asyncAppsHideSys = useFuture(useMemoized(() => installedApps(hideSystem: true)));
+    final asyncApps = useFuture(
+      useMemoized(() async {
+        final apps = await ref.read(installedAppsLoaderProvider)();
+        if (context.mounted && apps.isNotEmpty) {
+          ref.invalidate(appBasedRoutingProvider);
+          ref.invalidate(appListProvider(mode));
+        }
+        return apps;
+      }, [reloadTick.value]),
+    );
 
-    final asyncFilteredApps = hideSystemApps.value ? asyncAppsHideSys : asyncApps;
+    useOnAppLifecycleStateChange((_, state) {
+      if (state == AppLifecycleState.resumed &&
+          asyncApps.connectionState == ConnectionState.done &&
+          (asyncApps.data?.isEmpty ?? true)) {
+        reloadTick.value++;
+      }
+    });
 
+    final allApps = asyncApps.data;
     final displayedApps = useMemoized<AsyncValue<List<AppPackageInfo>>>(
       () {
         if (!(selectedApps.hasValue &&
             selectedApps is AsyncData &&
-            asyncFilteredApps.hasData &&
-            asyncFilteredApps.connectionState == ConnectionState.done)) {
+            asyncApps.hasData &&
+            asyncApps.connectionState == ConnectionState.done)) {
           return const AsyncValue.loading();
         }
-        final appsList = asyncFilteredApps.requireData.toList();
+        final appsList = asyncApps.requireData
+            .where((e) => !hideSystemApps.value || !e.isSystemApp)
+            .toList();
         if (searchQuery.value.isBlank) {
           appsList.sort((a, b) {
             final priorityA = _getPriority(a, selectedApps.requireValue);
@@ -74,7 +93,8 @@ class AppListPage extends HookConsumerWidget with PresLogger {
         return AsyncValue.data(filteredAppsList);
       },
       [
-        asyncFilteredApps.connectionState == ConnectionState.done,
+        asyncApps.connectionState == ConnectionState.done,
+        allApps,
         hideSystemApps.value,
         selectedApps.hasValue,
         searchQuery.value,
@@ -111,9 +131,18 @@ class AppListPage extends HookConsumerWidget with PresLogger {
     }, [displayedApps]);
 
     final appBasedRouting = t.pages.settings.routing.appBasedRouting;
+    final selectedMap = selectedApps.value ?? const <String, int>{};
+    final visiblePkgs = [
+      for (final app in displayedApps.value ?? const <AppPackageInfo>[]) app.packageName,
+    ];
+    final hasSelectedVisible = visiblePkgs.any((pkg) {
+      final flag = selectedMap[pkg];
+      return flag != null && !PkgFlag.forceDeselection.check(flag);
+    });
+
     // the auto picks you removed: the chip brings them back, and the toast can take that back
     final removed = [
-      for (final entry in (selectedApps.value ?? const <String, int>{}).entries)
+      for (final entry in selectedMap.entries)
         if (PkgFlag.autoSelection.check(entry.value) && PkgFlag.forceDeselection.check(entry.value)) entry.key,
     ];
     Future<void> restoreRemoved() async {
@@ -152,6 +181,45 @@ class AppListPage extends HookConsumerWidget with PresLogger {
                 label: Text(appBasedRouting.hideSysApps),
                 selected: hideSystemApps.value,
                 onSelected: (value) => hideSystemApps.value = value,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.selectAll),
+                onPressed: mode != null && visiblePkgs.isNotEmpty
+                    ? () async {
+                        await ref.read(appListProvider(mode).notifier).selectAll(visiblePkgs);
+                        if (context.mounted) sortListener.value = !sortListener.value;
+                      }
+                    : null,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.invertSelection),
+                onPressed: mode != null && visiblePkgs.isNotEmpty
+                    ? () async {
+                        await ref.read(appListProvider(mode).notifier).invertSelection(visiblePkgs);
+                        if (context.mounted) sortListener.value = !sortListener.value;
+                      }
+                    : null,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.deselectAll),
+                onPressed: mode != null && hasSelectedVisible
+                    ? () async {
+                        await ref.read(appListProvider(mode).notifier).deselectAll(visiblePkgs);
+                        if (context.mounted) sortListener.value = !sortListener.value;
+                      }
+                    : null,
               ),
             ),
             if (removed.isNotEmpty) ...[
@@ -310,51 +378,113 @@ class AppListPage extends HookConsumerWidget with PresLogger {
             )
           : null,
       body: displayedApps.when(
-        data: (packages) => ListView.builder(
-          padding: const EdgeInsets.only(bottom: 88),
-          controller: scrollController,
-          itemBuilder: (context, index) {
-            final package = packages[index];
-            final flag = selectedApps.requireValue[package.packageName];
-            return CheckboxListTile.adaptive(
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      package.name,
+        data: (packages) => packages.isEmpty
+            ? (allApps ?? const []).isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.apps_outage_rounded, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                            const Gap(12),
+                            Text(
+                              appBasedRouting.emptyListTitle,
+                              style: theme.textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const Gap(8),
+                            Text(
+                              appBasedRouting.emptyListMsg,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              textAlign: TextAlign.center,
+                            ),
+                            const Gap(16),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: () => ref.read(openAppSettingsProvider)(),
+                                  icon: const Icon(Icons.settings_rounded),
+                                  label: Text(appBasedRouting.openAppSettings),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => reloadTick.value++,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: Text(appBasedRouting.reloadList),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.search_off_rounded, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                            const Gap(12),
+                            Text(
+                              appBasedRouting.noMatchingApps,
+                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+            : ListView.builder(
+                padding: const EdgeInsets.only(bottom: 88),
+                controller: scrollController,
+                itemBuilder: (context, index) {
+                  final package = packages[index];
+                  final flag = selectedApps.requireValue[package.packageName];
+                  return CheckboxListTile.adaptive(
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            package.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            // a long English name in a right-to-left list lost its start instead of its end
+                            textDirection: Bidi.detectRtlDirectionality(package.name)
+                                ? TextDirection.rtl
+                                : TextDirection.ltr,
+                          ),
+                        ),
+                        if (flag != null && PkgFlag.autoSelection.check(flag)) ...[
+                          const Gap(6),
+                          Text(
+                            t.pages.settings.routing.appBasedRouting.autoTag,
+                            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary),
+                          ),
+                        ],
+                      ],
+                    ),
+                    subtitle: Text(
+                      package.packageName,
+                      style: Theme.of(context).textTheme.bodySmall,
+                      textDirection: TextDirection.ltr,
+                      textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      // a long English name in a right-to-left list lost its start instead of its end
-                      textDirection: Bidi.detectRtlDirectionality(package.name) ? TextDirection.rtl : TextDirection.ltr,
                     ),
-                  ),
-                  if (flag != null && PkgFlag.autoSelection.check(flag)) ...[
-                    const Gap(6),
-                    Text(
-                      t.pages.settings.routing.appBasedRouting.autoTag,
-                      style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary),
-                    ),
-                  ],
-                ],
+                    value: flag == null ? false : PkgFlag.checkboxValue(flag),
+                    tristate: true,
+                    onChanged: (_) => ref.read(appListProvider(mode).notifier).updatePkg(package.packageName),
+                    secondary: package.icon == null
+                        ? null
+                        : Image.memory(package.icon!, width: 48, height: 48, cacheWidth: 48, cacheHeight: 48),
+                  );
+                },
+                itemCount: packages.length,
               ),
-              subtitle: Text(
-                package.packageName,
-                style: Theme.of(context).textTheme.bodySmall,
-                textDirection: TextDirection.ltr,
-                textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              value: flag == null ? false : PkgFlag.checkboxValue(flag),
-              tristate: true,
-              onChanged: (_) => ref.read(appListProvider(mode).notifier).updatePkg(package.packageName),
-              secondary: package.icon == null
-                  ? null
-                  : Image.memory(package.icon!, width: 48, height: 48, cacheWidth: 48, cacheHeight: 48),
-            );
-          },
-          itemCount: packages.length,
-        ),
         error: (error, _) => SliverErrorBodyPlaceholder(error.toString()),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),

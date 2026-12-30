@@ -27,9 +27,22 @@ class PackageNamesPage extends HookConsumerWidget {
     final hideSystemApps = useState(false);
     final isSearching = useState(false);
     final searchQuery = useState('');
-    final allApps = useFuture(useMemoized(() => installedApps(hideSystem: false))).data;
-    final userApps = useFuture(useMemoized(() => installedApps(hideSystem: true))).data;
-    final shownApps = hideSystemApps.value ? userApps : allApps;
+    final reloadTick = useState(0);
+    final asyncApps = useFuture(useMemoized(() => ref.read(installedAppsLoaderProvider)(), [reloadTick.value]));
+
+    useOnAppLifecycleStateChange((_, state) {
+      if (state == AppLifecycleState.resumed &&
+          asyncApps.connectionState == ConnectionState.done &&
+          (asyncApps.data?.isEmpty ?? true)) {
+        reloadTick.value++;
+      }
+    });
+
+    final allApps = asyncApps.connectionState == ConnectionState.done ? asyncApps.data : null;
+    final shownApps = useMemoized<List<AppPackageInfo>?>(
+      () => allApps?.where((e) => !hideSystemApps.value || !e.isSystemApp).toList(),
+      [allApps, hideSystemApps.value],
+    );
 
     // The order is set when the list loads, so a tap doesn't move the row. Picked apps come first.
     final pickedAtStart = useMemoized(() => selected.toSet());
@@ -59,6 +72,11 @@ class PackageNamesPage extends HookConsumerWidget {
 
     void save(List<String> packages) => ref.read(rule.notifier).update<List<dynamic>>(RuleEnum.packageName, packages);
 
+    final visiblePkgs = [for (final row in shownRows ?? const <(String, AppPackageInfo?)>[]) row.$1];
+    final visiblePkgSet = visiblePkgs.toSet();
+    final selectedSet = selected.toSet();
+    final hasSelectedVisible = visiblePkgs.any(selectedSet.contains);
+
     // the same chip row as the app list
     final chips = PreferredSize(
       preferredSize: const Size.fromHeight(48),
@@ -76,6 +94,44 @@ class PackageNamesPage extends HookConsumerWidget {
                 label: Text(appBasedRouting.hideSysApps),
                 selected: hideSystemApps.value,
                 onSelected: (value) => hideSystemApps.value = value,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.selectAll),
+                onPressed: visiblePkgs.isNotEmpty
+                    ? () => save({...selected, ...visiblePkgs}.toList())
+                    : null,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.invertSelection),
+                onPressed: visiblePkgs.isNotEmpty
+                    ? () => save([
+                        for (final pkg in selected)
+                          if (!visiblePkgSet.contains(pkg)) pkg,
+                        for (final pkg in visiblePkgs)
+                          if (!selectedSet.contains(pkg)) pkg,
+                      ])
+                    : null,
+              ),
+            ),
+            const Gap(8),
+            Center(
+              child: ActionChip(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                label: Text(appBasedRouting.deselectAll),
+                onPressed: hasSelectedVisible
+                    ? () => save([
+                        for (final pkg in selected)
+                          if (!visiblePkgSet.contains(pkg)) pkg,
+                      ])
+                    : null,
               ),
             ),
           ],
@@ -134,6 +190,66 @@ class PackageNamesPage extends HookConsumerWidget {
             ),
       body: shownRows == null
           ? const Center(child: CircularProgressIndicator())
+          : shownRows.isEmpty
+          ? (allApps ?? const []).isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.apps_outage_rounded, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                          const Gap(12),
+                          Text(
+                            appBasedRouting.emptyListTitle,
+                            style: theme.textTheme.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const Gap(8),
+                          Text(
+                            appBasedRouting.emptyListMsg,
+                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            textAlign: TextAlign.center,
+                          ),
+                          const Gap(16),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () => ref.read(openAppSettingsProvider)(),
+                                icon: const Icon(Icons.settings_rounded),
+                                label: Text(appBasedRouting.openAppSettings),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => reloadTick.value++,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: Text(appBasedRouting.reloadList),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.search_off_rounded, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                          const Gap(12),
+                          Text(
+                            appBasedRouting.noMatchingApps,
+                            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
           : ListView.builder(
               itemCount: shownRows.length,
               itemBuilder: (context, index) {
