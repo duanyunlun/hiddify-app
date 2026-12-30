@@ -88,6 +88,11 @@ void main() {
       expect(commonUserAgents, containsAll(fallbackUserAgents));
     });
 
+    test('defaults sendHwid to false and omits hwidBase when unset', () async {
+      final sent = await identity(const {});
+      expect(sent.hwidBase, isNull);
+    });
+
     test('are none when the user chose the user agent', () async {
       final sent = await identity({'subscription_user_agent': 'Custom/2'});
       expect(sent.userAgent, 'Custom/2');

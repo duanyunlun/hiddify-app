@@ -1,10 +1,11 @@
+import 'package:hiddify/core/app_info/app_info_provider.dart';
 import 'package:hiddify/core/haptic/haptic_service.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/preferences/general_preferences.dart';
-import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/auto_start/widget/auto_start_tile.dart';
 import 'package:hiddify/features/common/general_pref_tiles.dart';
 import 'package:hiddify/features/hotkeys/widget/hotkeys_section.dart';
+import 'package:hiddify/features/profile/data/subscription_identity.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/settings/widget/preference_tile.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_interface_mobile.dart';
@@ -25,7 +26,6 @@ class GeneralPage extends HookConsumerWidget {
         children: [
           const LocalePrefTile(),
           const ThemeModePrefTile(),
-          const EnableAnalyticsPrefTile(),
           if (PlatformUtils.isAndroid) ...[
             SwitchListTile.adaptive(
               title: Text(t.pages.settings.general.dynamicNotification),
@@ -95,26 +95,17 @@ class GeneralPage extends HookConsumerWidget {
             title: t.pages.settings.general.connectionTestUrl,
             icon: Icons.link_rounded,
           ),
-          // the URL test interval is on the auto select page, next to the goal it serves (#2522)
-          // how a speed test of the proxy list runs: download or upload, how much, how many proxies
-          ListTile(
-            title: Text(t.pages.settings.general.speedTest),
-            subtitle: Text(
-              [
-                switch (ref.watch(ConfigOptions.speedTestDirection)) {
-                  SpeedTestDirection.download => t.pages.proxies.speedTest.download,
-                  SpeedTestDirection.upload => t.pages.proxies.speedTest.upload,
-                  SpeedTestDirection.both => t.pages.proxies.speedTest.both,
-                },
-                t.pages.settings.general.megabytes(n: ref.watch(ConfigOptions.uploadTestSize)),
-                if (ref.watch(ConfigOptions.uploadTestLimit) case final limit when limit > 0)
-                  t.pages.proxies.speedTest.fastest(n: limit)
-                else
-                  t.pages.proxies.speedTest.all,
-              ].join(' · '),
-            ),
-            leading: const Icon(Icons.speed_rounded),
-            onTap: () => ref.read(dialogNotifierProvider.notifier).showSpeedTest(start: false),
+          ValuePreferenceWidget(
+            value: ref.watch(SubscriptionPreferences.userAgent),
+            preferences: ref.watch(SubscriptionPreferences.userAgent.notifier),
+            title: t.pages.settings.general.subscriptionUserAgent,
+            icon: Icons.badge_rounded,
+            presentValue: (value) => value.trim().isNotEmpty
+                ? value
+                : t.pages.settings.general.subscriptionUserAgentDefault(
+                    userAgent: ref.watch(appInfoProvider).value?.userAgent ?? '',
+                  ),
+            validateInput: isValidUserAgent,
           ),
           ValuePreferenceWidget(
             value: ref.watch(ConfigOptions.clashApiPort),

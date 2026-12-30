@@ -31,11 +31,15 @@ class CoreUpdatePage extends ConsumerWidget {
           };
 
     final remote = state.remoteManifest;
-    final isUpToDate =
-        remote != null &&
-        state.installedManifest != null &&
-        state.installedManifest!.singboxVersion == remote.singboxVersion &&
-        state.installedManifest!.channel == remote.channel;
+    final runningVersion = switch (bundledVersion) {
+      AsyncData(value: final v?) => v.version,
+      _ => null,
+    };
+    final isUpToDate = isCoreUpToDate(
+      remote: remote,
+      installed: state.installedManifest,
+      runningCoreVersion: runningVersion,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(cu.title)),

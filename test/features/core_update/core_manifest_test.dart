@@ -83,4 +83,72 @@ void main() {
       expect(CoreChannelPaths.resolveCliExecutable(temp.path, isWindows: true, isLinux: false), winCli.path);
     });
   });
+
+  group('CoreVersionComparison', () {
+    CoreManifest manifest(CoreChannel channel, String singboxVersion) => CoreManifest(
+      channel: channel,
+      coreVersion: '0.1.0',
+      singboxVersion: singboxVersion,
+      commit: 'abc1234',
+      publishedAt: '2026-12-29T14:00:00Z',
+      assets: const {},
+    );
+
+    test('extracts sing-box version from core version strings', () {
+      expect(extractSingboxVersion('0.1.0 (sing-box 1.14.12)'), '1.14.12');
+      expect(extractSingboxVersion('dev (sing-box v1.15.0-beta.7)'), '1.15.0-beta.7');
+      expect(extractSingboxVersion('1.14.12'), '1.14.12');
+      expect(extractSingboxVersion(''), isNull);
+      expect(extractSingboxVersion('unknown'), isNull);
+      expect(extractSingboxVersion(null), isNull);
+    });
+
+    test('compares remote manifest against installed override or bundled core', () {
+      expect(
+        isCoreUpToDate(
+          remote: manifest(CoreChannel.stable, '1.14.12'),
+          installed: null,
+          runningCoreVersion: '0.1.0 (sing-box 1.14.12)',
+        ),
+        isTrue,
+      );
+      expect(
+        isCoreUpToDate(
+          remote: manifest(CoreChannel.beta, '1.15.0-beta.7'),
+          installed: null,
+          runningCoreVersion: '0.1.0 (sing-box 1.14.12)',
+        ),
+        isFalse,
+      );
+      expect(
+        isCoreUpToDate(
+          remote: manifest(CoreChannel.stable, '1.14.13'),
+          installed: null,
+          runningCoreVersion: '0.1.0 (sing-box 1.14.12)',
+        ),
+        isFalse,
+      );
+      expect(
+        isCoreUpToDate(
+          remote: manifest(CoreChannel.stable, '1.14.12'),
+          installed: manifest(CoreChannel.stable, '1.14.12'),
+        ),
+        isTrue,
+      );
+      expect(
+        isCoreUpToDate(
+          remote: manifest(CoreChannel.beta, '1.14.12'),
+          installed: manifest(CoreChannel.stable, '1.14.12'),
+        ),
+        isFalse,
+      );
+      expect(
+        isCoreUpToDate(
+          remote: null,
+          installed: manifest(CoreChannel.stable, '1.14.12'),
+        ),
+        isFalse,
+      );
+    });
+  });
 }

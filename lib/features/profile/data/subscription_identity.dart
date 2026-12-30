@@ -52,7 +52,7 @@ abstract class SubscriptionPreferences {
   );
 
   /// Whether subscription requests carry the device id headers.
-  static final sendHwid = PreferencesNotifier.create<bool, bool>("subscription_send_hwid", true);
+  static final sendHwid = PreferencesNotifier.create<bool, bool>("subscription_send_hwid", false);
 
   /// Whether each subscription domain is sent a device id of its own, made from [hwid], or [hwid]
   /// itself to all of them.

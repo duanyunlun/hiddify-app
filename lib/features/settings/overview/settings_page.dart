@@ -154,12 +154,6 @@ class SettingsPage extends HookConsumerWidget {
             namedLocation: context.namedLocation('general'),
           ),
           SettingsSection(
-            title: t.pages.settings.subscription.title,
-            icon: Icons.badge_rounded,
-            subtitle: Text(t.pages.settings.subscription.subtitle),
-            namedLocation: context.namedLocation('subscriptionOptions'),
-          ),
-          SettingsSection(
             title: t.pages.settings.routing.title,
             icon: Icons.route_rounded,
             namedLocation: context.namedLocation('routingOptions'),

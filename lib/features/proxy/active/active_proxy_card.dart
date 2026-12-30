@@ -19,6 +19,7 @@ import 'package:hiddify/features/proxy/active/active_proxy_notifier.dart';
 import 'package:hiddify/features/proxy/active/ip_widget.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart' show proxyFlagNotifierProvider;
+import 'package:hiddify/features/proxy/widget/proxy_icon.dart';
 import 'package:hiddify/features/proxy/widget/proxy_type_label.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
@@ -896,6 +897,19 @@ class _FlagSlot extends ConsumerWidget {
                     .scaleXY(begin: .4, end: 1, duration: 500.ms, curve: Curves.easeOutBack)
                     .fadeIn(duration: 200.ms),
               ],
+            ),
+            final OutboundInfo active when extractCountryCodeFromTag(active.tagDisplay) != null => IPCountryFlag(
+              key: ValueKey('name-flag-${extractCountryCodeFromTag(active.tagDisplay)!}'),
+              countryCode: extractCountryCodeFromTag(active.tagDisplay),
+              size: size,
+              radius: radius,
+            ),
+            final OutboundInfo active => ProxyFallbackIcon(
+              active,
+              key: ValueKey('fallback-${active.tag}'),
+              size: size,
+              radius: radius,
+              dim: dim,
             ),
             _ when dim => Center(
               key: const ValueKey('dim'),

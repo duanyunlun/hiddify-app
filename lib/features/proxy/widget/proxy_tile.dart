@@ -14,6 +14,7 @@ import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
+import 'package:hiddify/features/proxy/widget/proxy_icon.dart';
 import 'package:hiddify/features/proxy/widget/proxy_type_label.dart';
 import 'package:hiddify/features/proxy/widget/server_upgrade.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
@@ -661,6 +662,10 @@ class _FlagSlot extends StatelessWidget {
     final quiet = _Quiet.of(context);
     final still = !waiting || quiet || MediaQuery.disableAnimationsOf(context);
 
+    final nameCountry = ip.countryCode.isEmpty ? extractCountryCodeFromTag(proxy.tagDisplay) : null;
+    final nameFlag = nameCountry != null ? IPCountryFlag(countryCode: nameCountry, size: size) : null;
+    final fallback = ProxyFallbackIcon(proxy, size: size, dim: gaveUp);
+
     final (Object key, Widget child) = switch (proxy) {
       _ when reconnectingBadge && ip.countryCode.isNotEmpty => (
         'reconnecting',
@@ -668,6 +673,20 @@ class _FlagSlot extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Opacity(opacity: .45, child: flag),
+            PositionedDirectional(
+              end: -2,
+              bottom: -2,
+              child: Transform.scale(scale: 1.3, child: _Badge(_RowColors.of(context).amber, null)),
+            ),
+          ],
+        ),
+      ),
+      _ when reconnectingBadge => (
+        'reconnecting',
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Opacity(opacity: .45, child: nameFlag ?? fallback),
             PositionedDirectional(
               end: -2,
               bottom: -2,
@@ -710,26 +729,20 @@ class _FlagSlot extends StatelessWidget {
           child: Opacity(opacity: .35, child: flag),
         ),
       ),
-      _ when gaveUp => ('empty', _square(s.onSurface.withValues(alpha: .07))),
-      _ when still => ('bone', _square(s.onSurface.withValues(alpha: .12))),
+      _ when nameFlag != null && gaveUp => ('name-flag', Opacity(opacity: .45, child: nameFlag)),
+      _ when nameFlag != null => ('name-flag', nameFlag),
+      _ when gaveUp => ('empty', fallback),
+      _ when still => ('fallback', fallback),
       _ => (
-        'bone',
+        'fallback',
         _WaitingShimmer(
           color: s.primary.withValues(alpha: .45),
           breathe: true,
-          child: _square(s.onSurface.withValues(alpha: .12)),
+          child: fallback,
         ),
       ),
     };
     final slot = KeyedSubtree(key: ValueKey(key), child: child);
     return SizedBox.square(dimension: size, child: quiet ? slot : _switching(slot, const Duration(milliseconds: 300)));
   }
-
-  static Widget _square(Color color) => Center(
-    child: Container(
-      width: inner,
-      height: inner,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-    ),
-  );
 }

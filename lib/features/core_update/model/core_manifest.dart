@@ -100,3 +100,46 @@ class CoreManifest {
 }
 
 String sha256Hex(List<int> bytes) => sha256.convert(bytes).toString().toLowerCase();
+
+String normalizeCoreVersion(String version) {
+  final trimmed = version.trim();
+  if (trimmed.startsWith('v') || trimmed.startsWith('V')) {
+    return trimmed.substring(1);
+  }
+  return trimmed;
+}
+
+final _embeddedSingboxVersionRe = RegExp(
+  r'sing-box\s+v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)',
+  caseSensitive: false,
+);
+final _bareSemverRe = RegExp(r'^v?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$');
+
+String? extractSingboxVersion(String? rawVersion) {
+  if (rawVersion == null) return null;
+  final trimmed = rawVersion.trim();
+  if (trimmed.isEmpty) return null;
+  final embedded = _embeddedSingboxVersionRe.firstMatch(trimmed);
+  if (embedded != null) return embedded.group(1);
+  final bare = _bareSemverRe.firstMatch(trimmed);
+  if (bare != null) return bare.group(1);
+  return null;
+}
+
+bool isCoreUpToDate({
+  required CoreManifest? remote,
+  required CoreManifest? installed,
+  String? runningCoreVersion,
+}) {
+  if (remote == null) return false;
+  final remoteVer = normalizeCoreVersion(remote.singboxVersion);
+  if (remoteVer.isEmpty) return false;
+
+  if (installed != null) {
+    return installed.channel == remote.channel &&
+        normalizeCoreVersion(installed.singboxVersion) == remoteVer;
+  }
+
+  final bundledVer = extractSingboxVersion(runningCoreVersion);
+  return bundledVer != null && normalizeCoreVersion(bundledVer) == remoteVer;
+}
