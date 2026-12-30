@@ -72,6 +72,9 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 - The status goes from `BoxService` through AIDL (`IServiceCallback`) to `MainActivity` and the event
   channels. Alerts cross AIDL as enum ordinals: never reorder `constant/Alert.kt`.
 - Per-app proxy: `VPNService` reads the `per_app_proxy_*` preferences itself.
+  `Settings.perAppProxyList` decodes both `shared_preferences_android`'s `!`-prefixed JSON list
+  format and the legacy Base64 format, and `VPNService` excludes Hiddify itself whenever an
+  include list resolves to zero installed packages.
 - The widget never calls `VpnService.prepare` while it is drawn: that call ends another app's running VPN
   (`VpnPermission.given` asks AppOps instead).
 - While only the kill switch's block is left, the notification's Stop ends it, also with hold-to-stop.

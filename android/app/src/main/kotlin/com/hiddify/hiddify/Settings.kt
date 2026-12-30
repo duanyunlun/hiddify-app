@@ -9,6 +9,7 @@ import com.hiddify.hiddify.bg.VPNService
 import com.hiddify.hiddify.constant.PerAppProxyMode
 import com.hiddify.hiddify.constant.ServiceMode
 import com.hiddify.hiddify.constant.SettingsKey
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -22,7 +23,40 @@ object Settings {
         context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
     }
 
-    private const val LIST_IDENTIFIER = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu"
+    internal const val LIST_IDENTIFIER = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIGxpc3Qu"
+    internal const val JSON_LIST_IDENTIFIER = "${LIST_IDENTIFIER}!"
+
+    internal fun decodeFlutterStringList(
+        raw: String,
+        base64Decode: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) },
+    ): List<String> {
+        if (raw.isEmpty()) return emptyList()
+        if (raw.startsWith(JSON_LIST_IDENTIFIER)) {
+            return try {
+                val array = JSONArray(raw.substring(JSON_LIST_IDENTIFIER.length))
+                buildList(array.length()) {
+                    for (i in 0 until array.length()) {
+                        val item = array.optString(i, "")
+                        if (item.isNotBlank()) add(item)
+                    }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        if (raw.startsWith(LIST_IDENTIFIER)) {
+            return try {
+                val bytes = base64Decode(raw.substring(LIST_IDENTIFIER.length))
+                ObjectInputStream(ByteArrayInputStream(bytes)).use { stream ->
+                    @Suppress("UNCHECKED_CAST")
+                    (stream.readObject() as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        return raw.split(";").filter { it.isNotBlank() }
+    }
 
     var perAppProxyMode: String
         get() = preferences.getString(SettingsKey.PER_APP_PROXY_MODE, PerAppProxyMode.EXCLUDE)!!
@@ -42,20 +76,8 @@ object Settings {
             } else {
                 preferences.getString(SettingsKey.PER_APP_PROXY_EXCLUDE_LIST, "")!!
             }
-            if (!stringValue.startsWith(LIST_IDENTIFIER)) {
-                return stringValue.split(";")
-            }
-            return try {
-                decodeListString(stringValue.substring(LIST_IDENTIFIER.length))
-            } catch (e: java.lang.Exception) {
-                emptyList()
-            }
+            return decodeFlutterStringList(stringValue)
         }
-
-    private fun decodeListString(listString: String): List<String> {
-        val stream = ObjectInputStream(ByteArrayInputStream(Base64.decode(listString, 0)))
-        return stream.readObject() as List<String>
-    }
 
     var activeConfigPath: String
         get() = preferences.getString(SettingsKey.ACTIVE_CONFIG_PATH, "")!!

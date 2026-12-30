@@ -100,15 +100,17 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
 
     var systemProxyAvailable = false
     var systemProxyEnabled = false
-    fun addIncludePackage(builder: Builder, packageName: String) {
+    fun addIncludePackage(builder: Builder, packageName: String): Boolean {
         if (packageName == this.packageName) { 
             Log.d("VpnService","Cannot include myself: $packageName")
-            return
+            return false
         }
-        try {     
+        return try {     
             Log.d("VpnService","Including $packageName")
             builder.addAllowedApplication(packageName)
+            true
         } catch (e: NameNotFoundException) {
+            false
         }
     }
 
@@ -180,10 +182,15 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
             if (Settings.perAppProxyEnabled) {
                 val appList = Settings.perAppProxyList
                 if (Settings.perAppProxyMode == PerAppProxyMode.INCLUDE) {
+                    var included = 0
                     appList.forEach {
-                        addIncludePackage(builder,it)
+                        if (addIncludePackage(builder, it)) included++
                     }
-//                    addIncludePackage(builder,packageName)
+                    // When zero allowed packages are added, Android routes every app through the
+                    // VPN; exclude Hiddify itself so outbound proxy sockets cannot loop back in.
+                    if (included == 0) {
+                        addExcludePackage(builder, packageName)
+                    }
                 } else {
                     appList.forEach {
                         addExcludePackage(builder,it)
@@ -192,7 +199,13 @@ class VPNService : VpnService(), PlatformInterfaceWrapper {
                 }
             } else {
                 if (options.includePackage.isNotEmpty()) {
-                    options.includePackage.forEach { addIncludePackage(builder, it) }
+                    var included = 0
+                    options.includePackage.forEach {
+                        if (addIncludePackage(builder, it)) included++
+                    }
+                    if (included == 0) {
+                        addExcludePackage(builder, packageName)
+                    }
                 } else {
                     options.excludePackage.forEach { addExcludePackage(builder, it) }
                     addExcludePackage(builder, packageName)
